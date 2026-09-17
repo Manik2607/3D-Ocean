@@ -13,6 +13,7 @@ import {
   getArgoFloats,
   getGliders,
   getGliderTrack,
+  getLiveVessels,
   getPointProfile,
 } from "../../services/oceanApi";
 import { sampleSliceValue } from "../../utils/colormaps";
@@ -77,8 +78,11 @@ export default function Explorer() {
     currentVectors: true,
     argoFleet: true,
     gliders: true,
+    liveVessels: true,
     geographicLabels: true,
   });
+
+  const [vesselsData, setVesselsData] = useState([]);
 
   const activeVariable = useMemo(() => OCEAN_VARIABLES[activeVarKey], [activeVarKey]);
   const currentDepth = useMemo(() => CMEMS_DEPTH_LEVELS[depthIndex], [depthIndex]);
@@ -221,6 +225,34 @@ export default function Explorer() {
       clearTimeout(timer);
     };
   }, [timeIndex, depthIndex, layers.currentVectors]);
+
+  // 3b. Fetch Live Maritime AIS Vessels (Boats & Ships)
+  useEffect(() => {
+    let isMounted = true;
+    if (!layers.liveVessels) {
+      setVesselsData([]);
+      return;
+    }
+
+    const fetchVessels = async () => {
+      try {
+        const res = await getLiveVessels(null, null, 300);
+        if (isMounted && res?.vessels) {
+          setVesselsData(res.vessels);
+        }
+      } catch (err) {
+        console.warn("Live vessels fetch notice:", err.message);
+      }
+    };
+
+    fetchVessels();
+    const interval = setInterval(fetchVessels, 6000);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, [layers.liveVessels]);
 
   // 4. Click Handler on Globe: Probe 3D Water Column Sounding
   const handleGlobeClick = useCallback(
@@ -552,6 +584,20 @@ export default function Explorer() {
                 </label>
 
                 <label className="layer-toggle-row">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium text-gray-700">Live Maritime Vessels (AIS)</span>
+                    <span className="px-1.5 py-0.2 bg-cyan-50 text-cyan-700 text-[10px] rounded font-mono">
+                      {vesselsData.length || "Live"}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={layers.liveVessels}
+                    onChange={() => toggleLayer("liveVessels")}
+                  />
+                </label>
+
+                <label className="layer-toggle-row">
                   <span className="font-medium text-gray-700">Geographic Ocean Labels</span>
                   <input
                     type="checkbox"
@@ -584,6 +630,8 @@ export default function Explorer() {
             gliders={gliders}
             gliderTrack={gliderTrack}
             showGliders={layers.gliders}
+            vessels={vesselsData}
+            showLiveVessels={layers.liveVessels}
             clickedPoint={clickedPoint}
             probeMode={probeMode}
             selectionRadiusKm={selectionRadiusKm}

@@ -94,6 +94,9 @@ class Settings:
     CACHE_ENABLED: bool = os.getenv("CACHE_ENABLED", "true").strip().lower() in ("true", "1", "yes")
     CACHE_MAX_ENTRIES: int = int(os.getenv("CACHE_MAX_ENTRIES", "128"))
 
+    # Free AISStream API Key for Live Maritime Vessel Telemetry (https://aisstream.io)
+    AISSTREAM_API_KEY: Optional[str] = os.getenv("AISSTREAM_API_KEY", "").strip()
+
     # Legacy alias for backward compatibility with old data router
     NETCDF_FILE_PATH: str = MODEL_NETCDF_PATH
 

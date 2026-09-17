@@ -23,11 +23,13 @@ from .routers import (
     observations,
     comparison,
     analytics,
+    vessels,
     data,
 )
 from .services.model_service import get_model_service
 from .services.argo_service import get_argo_service
 from .services.glider_service import get_glider_service
+from .services.vessel_service import get_vessel_service
 
 # ============================================================================
 # Configure Logging
@@ -70,11 +72,14 @@ async def lifespan(app: FastAPI):
     get_model_service()
     get_argo_service()
     get_glider_service()
+    vessel_service = get_vessel_service()
+    await vessel_service.start()
     logger.info(f"All ocean dataset engines initialized successfully ({settings.DATA_SOURCE.upper()} mode).")
 
     yield
 
     logger.info("Shutting down INCOIS Ocean Backend.")
+    await vessel_service.stop()
 
 
 # ============================================================================
@@ -128,6 +133,7 @@ app.include_router(gliders.router, prefix=API_PREFIX)
 app.include_router(observations.router, prefix=API_PREFIX)
 app.include_router(comparison.router, prefix=API_PREFIX)
 app.include_router(analytics.router, prefix=API_PREFIX)
+app.include_router(vessels.router, prefix=API_PREFIX)
 
 # Legacy /data router for backwards compatibility
 app.include_router(data.router)

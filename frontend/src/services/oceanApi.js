@@ -126,6 +126,16 @@ export async function getGliderProfile(gliderId, profileId) {
 }
 
 /**
+ * 10b. Fetch real-time maritime AIS vessels (boats & ships)
+ */
+export async function getLiveVessels(bbox = null, vesselType = null, limit = 250) {
+  let url = `/vessels/live?limit=${limit}`;
+  if (bbox) url += `&bbox=${encodeURIComponent(bbox)}`;
+  if (vesselType) url += `&vessel_type=${encodeURIComponent(vesselType)}`;
+  return apiGet(url);
+}
+
+/**
  * 11. Fetch metadata overview & depth/time levels
  */
 export async function getMetadataLevels() {

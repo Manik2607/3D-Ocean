@@ -195,6 +195,62 @@ export function createVectorArrowCanvas(color = "#38bdf8") {
   return canvas;
 }
 
+/**
+ * Generates high-definition directional ship hull icons for real-time AIS maritime tracking
+ */
+export function createVesselIconCanvas(vesselType = "Cargo") {
+  const canvas = document.createElement("canvas");
+  canvas.width = 36;
+  canvas.height = 36;
+  const ctx = canvas.getContext("2d");
+
+  ctx.translate(18, 18);
+
+  // Vessel Type Color Palette
+  let color = "#06b6d4"; // Default: Cargo (Cyan)
+  const vt = (vesselType || "").toLowerCase();
+  if (vt.includes("tanker")) {
+    color = "#f59e0b"; // Tanker: Amber
+  } else if (vt.includes("research") || vt.includes("survey")) {
+    color = "#10b981"; // Research / Survey: Emerald
+  } else if (vt.includes("passenger")) {
+    color = "#a855f7"; // Passenger: Purple
+  } else if (vt.includes("military") || vt.includes("patrol")) {
+    color = "#ef4444"; // Patrol / Navy: Crimson
+  } else if (vt.includes("fishing")) {
+    color = "#3b82f6"; // Fishing: Blue
+  }
+
+  // Drop shadow for high contrast on bright satellite imagery & dark abyss
+  ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+  ctx.shadowBlur = 5;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 1;
+
+  // Draw hydrodynamic Ship Hull (pointed bow at top, tapered stern at bottom)
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.4;
+
+  ctx.beginPath();
+  ctx.moveTo(0, -14);       // Bow tip (pointing forward)
+  ctx.lineTo(5.5, -5);      // Forward starboard
+  ctx.lineTo(5, 9);         // Aft starboard
+  ctx.lineTo(2.5, 12);      // Starboard transom
+  ctx.lineTo(-2.5, 12);     // Port transom
+  ctx.lineTo(-5, 9);        // Aft port
+  ctx.lineTo(-5.5, -5);     // Forward port
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Draw Wheelhouse / Bridge Island in center
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(-2, 1, 4, 5);
+
+  return canvas;
+}
+
 
 /**
  * Fast-samples the scalar ocean value from sliceData at a given lat/lon

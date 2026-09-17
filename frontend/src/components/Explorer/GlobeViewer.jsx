@@ -8,6 +8,7 @@ import {
 import {
   renderSliceToCanvas,
   createVectorArrowCanvas,
+  createVesselIconCanvas,
 } from "../../utils/colormaps";
 
 const CESIUM_ION_TOKEN =
@@ -72,6 +73,8 @@ export default function GlobeViewer({
   gliders = null,
   gliderTrack = null,
   showGliders = true,
+  vessels = [],
+  showLiveVessels = true,
   clickedPoint = null,
   probeMode = "point",
   selectionRadiusKm = 100,
@@ -88,6 +91,7 @@ export default function GlobeViewer({
   const argoCollectionRef = useRef(null);
   const gliderCollectionRef = useRef(null);
   const gliderTrackRef = useRef(null);
+  const vesselCollectionRef = useRef(null);
   const probeMarkerRef = useRef(null);
 
   // Callbacks in refs
@@ -451,6 +455,60 @@ export default function GlobeViewer({
       console.warn("Failed to render gliders layer:", e);
     }
   }, [gliders, gliderTrack, showGliders, cesiumReady]);
+
+  // 5b. Live Maritime AIS Vessels Layer (Boats & Ships with Heading Orientation)
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !window.Cesium) return;
+    const Cesium = window.Cesium;
+
+    if (vesselCollectionRef.current) {
+      viewer.scene.primitives.remove(vesselCollectionRef.current);
+      vesselCollectionRef.current = null;
+    }
+
+    if (!showLiveVessels || !vessels || !vessels.length) return;
+
+    try {
+      const collection = viewer.scene.primitives.add(new Cesium.BillboardCollection());
+      const canvasCache = {};
+
+      vessels.forEach((vessel) => {
+        if (vessel.lat == null || vessel.lon == null) return;
+        const vType = vessel.type || "Cargo";
+        if (!canvasCache[vType]) {
+          canvasCache[vType] = createVesselIconCanvas(vType);
+        }
+
+        const headingDeg = vessel.heading ?? vessel.cog ?? 0;
+        const rotationRad = Cesium.Math.toRadians(360 - headingDeg);
+
+        const bb = collection.add({
+          position: Cesium.Cartesian3.fromDegrees(Number(vessel.lon), Number(vessel.lat), 1200),
+          image: canvasCache[vType],
+          rotation: rotationRad,
+          scale: 0.95,
+          color: Cesium.Color.WHITE.withAlpha(0.96),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
+          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.25, 2e7, 0.55),
+        });
+
+        bb.id = {
+          type: "vessel",
+          platform_id: vessel.mmsi,
+          name: vessel.name,
+          data: vessel,
+          lat: Number(vessel.lat),
+          lon: Number(vessel.lon),
+        };
+      });
+
+      vesselCollectionRef.current = collection;
+    } catch (e) {
+      console.warn("Failed to render maritime vessels layer:", e);
+    }
+  }, [vessels, showLiveVessels, cesiumReady]);
 
   // 6. Spatial Probe Marker (Point, Cylinder, Cuboid)
   useEffect(() => {

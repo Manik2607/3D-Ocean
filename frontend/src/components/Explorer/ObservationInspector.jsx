@@ -42,6 +42,8 @@ export default function ObservationInspector({
 
   const isArgo = platform?.type === "argo";
   const isGlider = platform?.type === "glider";
+  const isVessel = platform?.type === "vessel";
+
   const platformData = useMemo(() => {
     if (platform?.data) return { ...platform, ...platform.data };
     return platform || {};
@@ -50,15 +52,21 @@ export default function ObservationInspector({
   // Determine platform ID and title
   const platformId = isArgo
     ? platformData.wmo_id || platformData.platform_id || platform?.platform_id
-    : platformData.glider_id || platformData.wmo || platformData.platform_id || platform?.platform_id;
+    : isGlider
+    ? platformData.glider_id || platformData.wmo || platformData.platform_id || platform?.platform_id
+    : platformData.mmsi || platformData.platform_id;
 
   const platformTitle = isArgo
     ? `Argo Float #${platformId || ""}`
-    : `Glider #${platformId || ""}`;
+    : isGlider
+    ? `Glider #${platformId || ""}`
+    : platformData.name || `Vessel #${platformId || ""}`;
 
   const platformSub = isArgo
     ? `Apex Profiler • WMO INCOIS • ${platformData.institution || "IN"}`
-    : `${platformData.mission_name || "Autonomous Mission"} • Slocum Glider`;
+    : isGlider
+    ? `${platformData.mission_name || "Autonomous Mission"} • Slocum Glider`
+    : `${platformData.type || "Commercial Vessel"} • MMSI ${platformData.mmsi || platformId} • Flag [${platformData.flag || "INT"}]`;
 
   const coords = useMemo(() => {
     if (isArgo) {
@@ -81,8 +89,15 @@ export default function ObservationInspector({
         return { lat: Number(lat), lon: Number(lon) };
       }
     }
+    if (isVessel) {
+      const lat = platformData.lat;
+      const lon = platformData.lon;
+      if (lat != null && lon != null) {
+        return { lat: Number(lat), lon: Number(lon) };
+      }
+    }
     return { lat: 15.0, lon: 85.0 };
-  }, [isArgo, isGlider, platformData]);
+  }, [isArgo, isGlider, isVessel, platformData]);
 
   // Available variables based on sensor suite
   const hasDoxy = isGlider || Boolean(platformData.has_bgc);
@@ -101,11 +116,9 @@ export default function ObservationInspector({
           const trajRes = await getFloatTrajectory(platformId);
           if (!isMounted) return;
           const trajList = trajRes.trajectory || [];
-          // Reverse so newest cycle is first
           const sortedTraj = [...trajList].reverse();
           setTrajectory(sortedTraj);
 
-          // Default to latest profile
           const latestProfileId = sortedTraj.length > 0 ? sortedTraj[0].profile_id : `R${platformId}_001`;
           setSelectedCycleId(latestProfileId);
         } else if (isGlider) {
@@ -115,14 +128,21 @@ export default function ObservationInspector({
           const sortedTrack = [...trackList].reverse();
           setTrajectory(sortedTrack);
 
-          // Default to latest dive
           const latestProfileFile = sortedTrack.length > 0 ? sortedTrack[0].profile_file : null;
           setSelectedCycleId(latestProfileFile || "dive_latest");
+        } else if (isVessel) {
+          // Live vessel has immediate real-time kinematics
+          setIsLoading(false);
+          const modelRes = await getPointProfile(coords.lat, coords.lon, timeIndex);
+          if (isMounted && modelRes?.profile) {
+            setModelProfile(modelRes.profile);
+          }
+          return;
         }
       } catch (err) {
         console.warn("Failed to fetch platform trajectory:", err);
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (isMounted && !isVessel) setIsLoading(false);
       }
     }
 
@@ -135,7 +155,7 @@ export default function ObservationInspector({
     return () => {
       isMounted = false;
     };
-  }, [platformId, isArgo, isGlider]);
+  }, [platformId, isArgo, isGlider, isVessel, coords.lat, coords.lon, timeIndex]);
 
   // 2. Fetch specific profile soundings & colocated model profile
   const fetchSounding = useCallback(async () => {
@@ -624,6 +644,18 @@ export default function ObservationInspector({
             </span>
           </>
         )}
+        {isVessel && (
+          <>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-cyan-700 font-semibold">
+              SOG: <strong className="font-mono">{platformData.sog || 0} kn</strong>
+            </span>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-amber-700 font-semibold">
+              COG: <strong className="font-mono">{platformData.cog || platformData.heading || 0}°</strong>
+            </span>
+          </>
+        )}
       </div>
 
       {/* ── Primary Navigation Tabs ── */}
@@ -676,6 +708,44 @@ export default function ObservationInspector({
           </div>
         ) : activeTab === "profiles" || activeTab === "comparison" ? (
           <div className="flex flex-col gap-3">
+            {/* Live Maritime AIS Telemetry Card for Vessels */}
+            {isVessel && (
+              <div className="p-3 bg-gradient-to-br from-cyan-900/10 via-slate-900/5 to-transparent rounded-lg border border-cyan-500/30 text-xs space-y-2">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600 font-medium">Navigational Status:</span>
+                  <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded text-[11px]">
+                    {platformData.nav_status || "Underway using engine"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-gray-600 font-medium">Destination:</span>
+                  <strong className="text-cyan-800 font-mono text-[11px]">
+                    {platformData.destination || "INDIAN OCEAN"}
+                  </strong>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-200">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Speed (SOG):</span>
+                    <strong className="font-mono text-cyan-700">{platformData.sog || 0} knots</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Heading (COG):</span>
+                    <strong className="font-mono text-amber-700">{platformData.cog || platformData.heading || 0}°</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Call Sign:</span>
+                    <span className="font-mono text-gray-800">{platformData.callsign || "N/A"}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Telemetry Feed:</span>
+                    <span className="font-semibold text-[10px] text-teal-700">
+                      {platformData.source === "live_ais" ? "Live AISStream" : "Live Simulation"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Variable Pills Switcher */}
             <div className="variable-pills-row">
               <button

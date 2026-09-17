@@ -79,6 +79,7 @@ export default function GlobeViewer({
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
   const [loading, setLoading] = useState(true);
+  const [cesiumReady, setCesiumReady] = useState(false);
 
   // Primitive Layer References
   const sliceLayerRef = useRef(null);
@@ -175,7 +176,7 @@ export default function GlobeViewer({
     } catch (e) {
       console.warn("Failed to render model slice texture:", e);
     }
-  }, [sliceData, sliceVariable, showModelSlice]);
+  }, [sliceData, sliceVariable, showModelSlice, cesiumReady]);
 
   // 3. Current Velocity Vectors Layer (Billboards)
   useEffect(() => {
@@ -205,7 +206,8 @@ export default function GlobeViewer({
           rotation: rotationRad,
           alignedAxis: Cesium.Cartesian3.UNIT_Z,
           scale: scale,
-          color: Cesium.Color.fromAlpha(Cesium.Color.CYAN, 0.8),
+          color: Cesium.Color.fromAlpha(Cesium.Color.CYAN, 0.85),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(100000, 10000000),
         });
       });
@@ -214,9 +216,9 @@ export default function GlobeViewer({
     } catch (e) {
       console.warn("Failed to render current vectors:", e);
     }
-  }, [vectorData, showCurrentVectors]);
+  }, [vectorData, showCurrentVectors, cesiumReady]);
 
-  // 4. In-Situ Argo Float Fleet (Pulsing Emerald Beacons)
+  // 4. Argo Floats Collection (Emerald Pulsing Points)
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer || viewer.isDestroyed() || !window.Cesium) return;
@@ -232,28 +234,40 @@ export default function GlobeViewer({
     try {
       const collection = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection());
 
-      argoFloats.forEach((f) => {
-        const pos = f.latest_position;
-        if (!pos || pos.lat === undefined || pos.lon === undefined) return;
+      argoFloats.forEach((item) => {
+        const lat = item.lat ?? item.latest_position?.lat;
+        const lon = item.lon ?? item.latest_position?.lon;
+        if (lat == null || lon == null) return;
 
-        collection.add({
-          position: Cesium.Cartesian3.fromDegrees(pos.lon, pos.lat, 5000),
-          pixelSize: 8,
+        const point = collection.add({
+          position: Cesium.Cartesian3.fromDegrees(Number(lon), Number(lat), 5000),
+          pixelSize: 10,
           color: Cesium.Color.fromCssColorString("#10b981"),
           outlineColor: Cesium.Color.fromCssColorString("#064e3b"),
           outlineWidth: 2,
-          id: { type: "argo", data: f },
-          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 18000000),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.4, 2e7, 0.6),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
         });
+
+        point.id = {
+          type: "argo",
+          platform_id: item.platform_id || item.wmo_id,
+          name: `Argo Float ${item.platform_id || item.wmo_id}`,
+          cycle_number: item.cycle_number || item.total_profiles,
+          lat: Number(lat),
+          lon: Number(lon),
+          timestamp: item.timestamp || item.latest_position?.timestamp,
+        };
       });
 
       argoCollectionRef.current = collection;
     } catch (e) {
-      console.warn("Failed to render Argo fleet:", e);
+      console.warn("Failed to render Argo fleet points:", e);
     }
-  }, [argoFloats, showArgoFleet]);
+  }, [argoFloats, showArgoFleet, cesiumReady]);
 
-  // 5. Autonomous Gliders & 3D Sawtooth Dive Track
+  // 5. Autonomous Gliders & Trajectory Path (Amber Points & Glow Line)
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer || viewer.isDestroyed() || !window.Cesium) return;
@@ -273,47 +287,67 @@ export default function GlobeViewer({
     try {
       const collection = viewer.scene.primitives.add(new Cesium.PointPrimitiveCollection());
 
-      gliders.forEach((g) => {
-        const centerLon = (g.bbox.min_lon + g.bbox.max_lon) / 2;
-        const centerLat = (g.bbox.min_lat + g.bbox.max_lat) / 2;
+      gliders.forEach((pos) => {
+        const centerLat =
+          pos.center_lat ??
+          (pos.bbox ? (pos.bbox.min_lat + pos.bbox.max_lat) / 2 : pos.lat);
+        const centerLon =
+          pos.center_lon ??
+          (pos.bbox ? (pos.bbox.min_lon + pos.bbox.max_lon) / 2 : pos.lon);
+        if (centerLat == null || centerLon == null) return;
 
-        collection.add({
-          position: Cesium.Cartesian3.fromDegrees(centerLon, centerLat, 8000),
+        const point = collection.add({
+          position: Cesium.Cartesian3.fromDegrees(Number(centerLon), Number(centerLat), 8000),
           pixelSize: 12,
           color: Cesium.Color.fromCssColorString("#f59e0b"),
           outlineColor: Cesium.Color.fromCssColorString("#78350f"),
-          outlineWidth: 3,
-          id: { type: "glider", data: g },
+          outlineWidth: 2,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.5, 2e7, 0.6),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
         });
+
+        point.id = {
+          type: "glider",
+          platform_id: pos.glider_id || pos.platform_id || pos.wmo,
+          name: `Glider ${pos.glider_id || pos.platform_id || pos.wmo}`,
+          mission: pos.mission_name || pos.mission,
+          deployment_date: pos.date_range?.start || pos.deployment_date,
+          lat: Number(centerLat),
+          lon: Number(centerLon),
+        };
       });
 
       gliderCollectionRef.current = collection;
 
-      // Add 3D dive sawtooth trajectory
       if (gliderTrack && gliderTrack.length > 1) {
         const positions = [];
         gliderTrack.forEach((pt) => {
-          const depthAltitude = -Math.abs(pt.max_pres || 100);
-          positions.push(Cesium.Cartesian3.fromDegrees(pt.lon, pt.lat, depthAltitude));
+          if (pt.lon != null && pt.lat != null) {
+            const depthAltitude = Math.max(1000, 10000 - (pt.depth_m || 0) * 10);
+            positions.push(Cesium.Cartesian3.fromDegrees(pt.lon, pt.lat, depthAltitude));
+          }
         });
 
-        gliderTrackRef.current = viewer.entities.add({
-          polyline: {
-            positions: positions,
-            width: 3,
-            material: new Cesium.PolylineGlowMaterialProperty({
-              glowPower: 0.3,
-              color: Cesium.Color.fromCssColorString("#fbbf24"),
-            }),
-          },
-        });
+        if (positions.length > 1) {
+          gliderTrackRef.current = viewer.entities.add({
+            polyline: {
+              positions: positions,
+              width: 3,
+              material: new Cesium.PolylineGlowMaterialProperty({
+                glowPower: 0.25,
+                color: Cesium.Color.fromCssColorString("#fbbf24"),
+              }),
+            },
+          });
+        }
       }
     } catch (e) {
-      console.warn("Failed to render gliders:", e);
+      console.warn("Failed to render gliders layer:", e);
     }
-  }, [gliders, gliderTrack, showGliders]);
+  }, [gliders, gliderTrack, showGliders, cesiumReady]);
 
-  // 6. Probed Ocean Location Marker (Target reticle, Cylinder Circle, or Cuboid Box)
+  // 6. Spatial Probe Marker (Point, Cylinder, Cuboid)
   useEffect(() => {
     const viewer = viewerRef.current;
     if (!viewer || viewer.isDestroyed() || !window.Cesium) return;
@@ -324,99 +358,98 @@ export default function GlobeViewer({
       probeMarkerRef.current = null;
     }
 
-    if (!clickedPoint || clickedPoint.lat === undefined || clickedPoint.lon === undefined) return;
+    if (!clickedPoint || clickedPoint.lat == null || clickedPoint.lon == null) return;
 
     try {
-      const latNum = Number(clickedPoint.lat);
       const lonNum = Number(clickedPoint.lon);
-      if (isNaN(latNum) || isNaN(lonNum)) return;
-
+      const latNum = Number(clickedPoint.lat);
       const radiusMeters = (selectionRadiusKm || 100) * 1000;
+      const heightMeters = 3000;
 
       if (probeMode === "cylinder") {
         probeMarkerRef.current = viewer.entities.add({
           position: Cesium.Cartesian3.fromDegrees(lonNum, latNum, 1000),
-          ellipse: {
-            semiMajorAxis: radiusMeters,
-            semiMinorAxis: radiusMeters,
+          cylinder: {
+            length: heightMeters,
+            topRadius: radiusMeters,
+            bottomRadius: radiusMeters,
             material: Cesium.Color.fromCssColorString("#0d9488").withAlpha(0.35),
             outline: true,
             outlineColor: Cesium.Color.fromCssColorString("#14b8a6"),
-            outlineWidth: 3,
-          },
-          point: {
-            pixelSize: 10,
-            color: Cesium.Color.fromCssColorString("#0d9488"),
-            outlineColor: Cesium.Color.WHITE,
-            outlineWidth: 2.5,
+            outlineWidth: 2,
           },
           label: {
-            text: `3D Cylinder Core (${selectionRadiusKm}km Radius)`,
-            font: "bold 12px Roboto, sans-serif",
-            fillColor: Cesium.Color.fromCssColorString("#115e59"),
+            text: `R=${selectionRadiusKm}km Core Probe`,
+            font: "bold 12px monospace",
+            fillColor: Cesium.Color.fromCssColorString("#0d9488"),
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             showBackground: true,
-            backgroundColor: Cesium.Color.fromAlpha(Cesium.Color.WHITE, 0.92),
-            backgroundPadding: new Cesium.Cartesian2(7, 4),
-            pixelOffset: new Cesium.Cartesian2(0, -25),
+            backgroundColor: Cesium.Color.WHITE.withAlpha(0.85),
+            backgroundPadding: new Cesium.Cartesian2(6, 4),
+            pixelOffset: new Cesium.Cartesian2(0, -30),
             horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 10000000),
           },
         });
       } else if (probeMode === "cuboid") {
-        const latDelta = (selectionRadiusKm || 100) / 111.0;
-        const lonDelta =
-          (selectionRadiusKm || 100) /
-          (111.0 * Math.max(0.1, Math.cos((latNum * Math.PI) / 180)));
-
+        const deltaDeg = (selectionRadiusKm || 100) / 111;
         probeMarkerRef.current = viewer.entities.add({
           rectangle: {
             coordinates: Cesium.Rectangle.fromDegrees(
-              lonNum - lonDelta,
-              latNum - latDelta,
-              lonNum + lonDelta,
-              latNum + latDelta
+              lonNum - deltaDeg,
+              latNum - deltaDeg,
+              lonNum + deltaDeg,
+              latNum + deltaDeg
             ),
-            material: Cesium.Color.fromCssColorString("#0d9488").withAlpha(0.35),
+            material: Cesium.Color.fromCssColorString("#3b82f6").withAlpha(0.3),
             outline: true,
-            outlineColor: Cesium.Color.fromCssColorString("#14b8a6"),
-            outlineWidth: 3,
+            outlineColor: Cesium.Color.fromCssColorString("#60a5fa"),
+            outlineWidth: 2,
+            height: 0,
+            extrudedHeight: heightMeters,
           },
-          point: {
-            pixelSize: 10,
-            color: Cesium.Color.fromCssColorString("#0d9488"),
-            outlineColor: Cesium.Color.WHITE,
-            outlineWidth: 2.5,
-          },
+          position: Cesium.Cartesian3.fromDegrees(lonNum, latNum, 2000),
           label: {
-            text: `3D Cuboid Volume (${selectionRadiusKm * 2}x${selectionRadiusKm * 2}km)`,
-            font: "bold 12px Roboto, sans-serif",
-            fillColor: Cesium.Color.fromCssColorString("#115e59"),
+            text: `Volumetric Box [${selectionRadiusKm * 2}x${selectionRadiusKm * 2}km]`,
+            font: "bold 12px monospace",
+            fillColor: Cesium.Color.fromCssColorString("#1d4ed8"),
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             showBackground: true,
-            backgroundColor: Cesium.Color.fromAlpha(Cesium.Color.WHITE, 0.92),
-            backgroundPadding: new Cesium.Cartesian2(7, 4),
-            pixelOffset: new Cesium.Cartesian2(0, -25),
+            backgroundColor: Cesium.Color.WHITE.withAlpha(0.85),
+            backgroundPadding: new Cesium.Cartesian2(6, 4),
+            pixelOffset: new Cesium.Cartesian2(0, -26),
             horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
             verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
             distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 10000000),
           },
         });
       } else {
-        // Point Reticle
+        // Point Probe Marker
         probeMarkerRef.current = viewer.entities.add({
-          position: Cesium.Cartesian3.fromDegrees(lonNum, latNum, 1000),
+          position: Cesium.Cartesian3.fromDegrees(lonNum, latNum, 500),
           point: {
-            pixelSize: 12,
+            pixelSize: 14,
             color: Cesium.Color.fromCssColorString("#0d9488"),
             outlineColor: Cesium.Color.WHITE,
             outlineWidth: 3,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
           },
           label: {
-            text: `Sounding Station (${latNum.toFixed(2)}°N, ${lonNum.toFixed(2)}°E)`,
-            font: "bold 11px Roboto, sans-serif",
-            fillColor: Cesium.Color.fromCssColorString("#115e59"),
+            text: `Selected Point\n${latNum >= 0 ? latNum.toFixed(2) + "°N" : Math.abs(latNum).toFixed(2) + "°S"}, ${
+              lonNum >= 0 ? lonNum.toFixed(2) + "°E" : Math.abs(lonNum).toFixed(2) + "°W"
+            }`,
+            font: "600 11px monospace",
+            fillColor: Cesium.Color.fromCssColorString("#0f172a"),
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
             showBackground: true,
-            backgroundColor: Cesium.Color.fromAlpha(Cesium.Color.WHITE, 0.92),
+            backgroundColor: Cesium.Color.WHITE.withAlpha(0.88),
             backgroundPadding: new Cesium.Cartesian2(6, 4),
             pixelOffset: new Cesium.Cartesian2(0, -22),
             horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
@@ -428,7 +461,7 @@ export default function GlobeViewer({
     } catch (e) {
       console.warn("Failed to render probe marker:", e);
     }
-  }, [clickedPoint, probeMode, selectionRadiusKm]);
+  }, [clickedPoint, probeMode, selectionRadiusKm, cesiumReady]);
 
   // Set Cesium canvas cursor style based on probeMode
   useEffect(() => {
@@ -440,7 +473,7 @@ export default function GlobeViewer({
     }
   }, [probeMode]);
 
-  // 7. Cesium Script Loader & Scene Initialization
+  // 7. Cesium Script Loader & High-Resolution Scientific Globe Initialization
   useEffect(() => {
     let isMounted = true;
 
@@ -512,24 +545,37 @@ export default function GlobeViewer({
 
         viewerRef.current = viewer;
 
-        // Oceanographic Basemap (ArcGIS World Ocean Base with bathymetry)
-        const oceanBase = new Cesium.UrlTemplateImageryProvider({
-          url: "https://services.arcgisonline.com/arcgis/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}",
-          credit: "Esri Ocean Basemap, GEBCO, NOAA, National Geographic",
-          maximumLevel: 13,
+        // Ultra-sharp rendering for Retina & 4K HiDPI monitors
+        viewer.resolutionScale = Math.min(window.devicePixelRatio || 1.0, 2.0);
+
+        // Crisp tile level of detail
+        viewer.scene.globe.maximumScreenSpaceError = 1.33;
+
+        // Photorealistic High-Resolution Satellite Aerial Photography (Google Earth / World Imagery style)
+        const satelliteBase = new Cesium.UrlTemplateImageryProvider({
+          url: "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+          credit: "Source: Esri, Maxar, Earthstar Geographics, USDA FSA, USGS, Aerogrid, IGN, IGP, and the GIS User Community",
+          maximumLevel: 19,
         });
 
-        const oceanReference = new Cesium.UrlTemplateImageryProvider({
-          url: "https://services.arcgisonline.com/arcgis/rest/services/Ocean/World_Ocean_Reference/MapServer/tile/{z}/{y}/{x}",
-          credit: "Esri Ocean Reference Overlay",
-          maximumLevel: 13,
+        // Place & Coastal Boundary Reference Overlay
+        const referenceOverlay = new Cesium.UrlTemplateImageryProvider({
+          url: "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+          maximumLevel: 19,
         });
 
         viewer.imageryLayers.removeAll();
-        viewer.imageryLayers.addImageryProvider(oceanBase);
-        viewer.imageryLayers.addImageryProvider(oceanReference);
+        viewer.imageryLayers.addImageryProvider(satelliteBase);
+        viewer.imageryLayers.addImageryProvider(referenceOverlay);
 
-        // Terrain with bathymetry
+        // 3D Worldwide Buildings (like God's Eye View / Google 3D)
+        Cesium.createOsmBuildingsAsync()
+          .then((buildings) => {
+            if (!viewer.isDestroyed()) viewer.scene.primitives.add(buildings);
+          })
+          .catch(() => console.info("3D OSM buildings layer"));
+
+        // High-resolution World Terrain with water mask & bathymetry normals
         Cesium.createWorldTerrainAsync({
           requestWaterMask: true,
           requestVertexNormals: true,
@@ -539,20 +585,27 @@ export default function GlobeViewer({
           })
           .catch(() => console.info("Global terrain provider loaded"));
 
-        // Atmosphere & Scene styling
+        // Atmosphere, Dynamic Sun Lighting & Scene styling
         viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#02070d");
         viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#030c14");
         viewer.scene.globe.showGroundAtmosphere = true;
-        viewer.scene.globe.enableLighting = false;
-        viewer.scene.globe.depthTestAgainstTerrain = false;
+        viewer.scene.globe.enableLighting = true; // Natural daylight illumination
+        viewer.scene.globe.depthTestAgainstTerrain = false; // Allow sub-surface & ocean floats to render above terrain
+        viewer.scene.highDynamicRange = true; // HDR tone mapping
         viewer.scene.skyAtmosphere.show = true;
         viewer.scene.fog.enabled = true;
-        viewer.scene.fog.density = 0.0002;
+        viewer.scene.fog.density = 0.0001;
+
+        // Position Sun directly over India and the Indian Ocean Basin (Solar Zenith ~78°E, ~15°N)
+        const indianOceanSolarNoon = new Date("2026-06-21T07:00:00Z");
+        viewer.clock.currentTime = Cesium.JulianDate.fromDate(indianOceanSolarNoon);
+        viewer.clock.shouldAnimate = false; // Keep the sun fixed over India and the Indian Ocean
 
         if (viewer.scene.postProcessStages?.fxaa) {
           viewer.scene.postProcessStages.fxaa.enabled = true;
         }
 
+        // Camera Controller: Unlocked close zoom down to 50m
         const cameraController = viewer.scene.screenSpaceCameraController;
         cameraController.enableInputs = true;
         cameraController.enableZoom = true;
@@ -560,8 +613,8 @@ export default function GlobeViewer({
         cameraController.enableTranslate = true;
         cameraController.enableTilt = true;
         cameraController.enableLook = true;
-        cameraController.enableCollisionDetection = false;
-        cameraController.minimumZoomDistance = 50000;
+        cameraController.enableCollisionDetection = true;
+        cameraController.minimumZoomDistance = 50; // Unlocked close-up zoom (down from 50,000m to 50m)
         cameraController.maximumZoomDistance = 35000000;
         cameraController.inertiaSpin = 0.85;
         cameraController.inertiaTranslate = 0.85;
@@ -619,9 +672,14 @@ export default function GlobeViewer({
           }
 
           let cartesian = null;
-          const ray = viewer.camera.getPickRay(screenPosition);
-          if (ray) {
-            cartesian = viewer.scene.globe.pick(ray, viewer.scene);
+          if (viewer.scene.pickPositionSupported) {
+            cartesian = viewer.scene.pickPosition(screenPosition);
+          }
+          if (!cartesian) {
+            const ray = viewer.camera.getPickRay(screenPosition);
+            if (ray && viewer.scene.globe?.show) {
+              cartesian = viewer.scene.globe.pick(ray, viewer.scene);
+            }
           }
           if (!cartesian) {
             cartesian = viewer.camera.pickEllipsoid(screenPosition, viewer.scene.globe.ellipsoid);
@@ -641,12 +699,12 @@ export default function GlobeViewer({
           }
         };
 
-        // Click / Touch Tap Handler (Probe Location or Platform Selection)
+        // Click / Touch Tap Handler
         handler.setInputAction((click) => {
           handleInteraction(click.position, true);
         }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
-        // Mouse Move / Hover Handler (Cursor Telemetry)
+        // Mouse Move / Hover Handler
         handler.setInputAction((movement) => {
           handleInteraction(movement.endPosition, false);
         }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
@@ -656,6 +714,7 @@ export default function GlobeViewer({
         });
 
         setLoading(false);
+        setCesiumReady(true);
       })
       .catch((err) => {
         console.error("Cesium initialization error:", err);
@@ -681,7 +740,7 @@ export default function GlobeViewer({
           </span>
         </div>
       )}
-      <div ref={containerRef} className="w-full h-full cursor-crosshair" />
+      <div ref={containerRef} className="w-full h-full" />
     </div>
   );
 }

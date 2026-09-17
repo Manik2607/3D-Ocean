@@ -148,33 +148,53 @@ export function renderSliceToCanvas(sliceData, variable = "thetao", minVal = nul
 /**
  * Generates an SVG/Canvas arrow icon for ocean current vector billboards
  */
-export function createVectorArrowCanvas(color = "#22d3ee") {
+export function createVectorArrowCanvas(color = "#38bdf8") {
   const canvas = document.createElement("canvas");
-  canvas.width = 32;
-  canvas.height = 32;
+  canvas.width = 48;
+  canvas.height = 48;
   const ctx = canvas.getContext("2d");
 
-  ctx.translate(16, 16);
-  ctx.strokeStyle = color;
-  ctx.fillStyle = color;
-  ctx.lineWidth = 2.5;
+  ctx.translate(24, 24);
+
+  // Subtle dark shadow to pop distinctly over both dark ocean and light coastlines
+  ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 1;
+
+  // Draw gradient tail shaft (flowing stream streak)
+  const grad = ctx.createLinearGradient(0, 16, 0, -8);
+  grad.addColorStop(0, "rgba(56, 189, 248, 0.05)");
+  grad.addColorStop(0.5, color);
+  grad.addColorStop(1, "#ffffff");
+
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 3.2;
   ctx.lineCap = "round";
 
-  // Draw arrow shaft
   ctx.beginPath();
-  ctx.moveTo(0, 10);
-  ctx.lineTo(0, -8);
+  ctx.moveTo(0, 16);
+  ctx.lineTo(0, -6);
   ctx.stroke();
 
-  // Draw arrow head
+  // Draw crisp hydrodynamic arrowhead
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.moveTo(-5, -3);
-  ctx.lineTo(0, -11);
-  ctx.lineTo(5, -3);
+  ctx.moveTo(0, -18);
+  ctx.lineTo(8, -6);
+  ctx.lineTo(3, -7);
+  ctx.lineTo(0, -3);
+  ctx.lineTo(-3, -7);
+  ctx.lineTo(-8, -6);
+  ctx.closePath();
+  ctx.fill();
   ctx.stroke();
 
   return canvas;
 }
+
 
 /**
  * Fast-samples the scalar ocean value from sliceData at a given lat/lon

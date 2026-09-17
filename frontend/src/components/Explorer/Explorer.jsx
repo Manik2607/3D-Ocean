@@ -260,10 +260,12 @@ export default function Explorer() {
     setSelectedPlatform(item);
     setIsInspectorOpen(true);
 
-    if (item.type === "argo" && item.data?.latest_position) {
+    const lat = item.data?.latest_position?.lat ?? item.lat ?? item.data?.lat;
+    const lon = item.data?.latest_position?.lon ?? item.lon ?? item.data?.lon;
+    if (lat != null && lon != null) {
       setClickedPoint({
-        lat: item.data.latest_position.lat,
-        lon: item.data.latest_position.lon,
+        lat: Number(lat),
+        lon: Number(lon),
         elevation: 0,
       });
     } else if (item.type === "glider" && item.data?.bbox) {

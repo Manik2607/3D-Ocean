@@ -42,33 +42,44 @@ export default function ObservationInspector({
 
   const isArgo = platform?.type === "argo";
   const isGlider = platform?.type === "glider";
-  const platformData = useMemo(() => platform?.data || {}, [platform?.data]);
+  const platformData = useMemo(() => {
+    if (platform?.data) return { ...platform, ...platform.data };
+    return platform || {};
+  }, [platform]);
 
   // Determine platform ID and title
   const platformId = isArgo
-    ? platformData.wmo_id
-    : platformData.glider_id || platformData.wmo;
+    ? platformData.wmo_id || platformData.platform_id || platform?.platform_id
+    : platformData.glider_id || platformData.wmo || platformData.platform_id || platform?.platform_id;
 
   const platformTitle = isArgo
-    ? `Argo Float #${platformId}`
-    : `Glider #${platformId}`;
+    ? `Argo Float #${platformId || ""}`
+    : `Glider #${platformId || ""}`;
 
   const platformSub = isArgo
     ? `Apex Profiler • WMO INCOIS • ${platformData.institution || "IN"}`
     : `${platformData.mission_name || "Autonomous Mission"} • Slocum Glider`;
 
   const coords = useMemo(() => {
-    if (isArgo && platformData.latest_position) {
-      return {
-        lat: platformData.latest_position.lat,
-        lon: platformData.latest_position.lon,
-      };
+    if (isArgo) {
+      const lat = platformData.latest_position?.lat ?? platformData.lat;
+      const lon = platformData.latest_position?.lon ?? platformData.lon;
+      if (lat != null && lon != null) {
+        return { lat: Number(lat), lon: Number(lon) };
+      }
     }
-    if (isGlider && platformData.bbox) {
-      return {
-        lat: Number(((platformData.bbox.min_lat + platformData.bbox.max_lat) / 2).toFixed(3)),
-        lon: Number(((platformData.bbox.min_lon + platformData.bbox.max_lon) / 2).toFixed(3)),
-      };
+    if (isGlider) {
+      if (platformData.bbox) {
+        return {
+          lat: Number(((platformData.bbox.min_lat + platformData.bbox.max_lat) / 2).toFixed(3)),
+          lon: Number(((platformData.bbox.min_lon + platformData.bbox.max_lon) / 2).toFixed(3)),
+        };
+      }
+      const lat = platformData.center_lat ?? platformData.lat;
+      const lon = platformData.center_lon ?? platformData.lon;
+      if (lat != null && lon != null) {
+        return { lat: Number(lat), lon: Number(lon) };
+      }
     }
     return { lat: 15.0, lon: 85.0 };
   }, [isArgo, isGlider, platformData]);
@@ -117,6 +128,8 @@ export default function ObservationInspector({
 
     if (platformId) {
       fetchPlatformData();
+    } else {
+      setIsLoading(false);
     }
 
     return () => {

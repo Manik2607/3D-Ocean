@@ -77,6 +77,45 @@ export function halineColormap(t) {
 /**
  * Viridis Colormap (Velocity/Current Speed: Dark Blue -> Teal -> Vibrant Yellow)
  */
+/**
+ * Earth.nullschool Ocean Current Velocity Colormap
+ * Matches earth.nullschool.net: Deep Midnight Indigo -> Royal Blue -> Oceanic Cyan -> Emerald Green -> Vibrant Lime Chartreuse
+ */
+export function nullschoolCurrentColormap(t) {
+  t = Math.max(0, Math.min(1, t));
+
+  // Multi-stop piecewise linear gradient matching earth.nullschool palette
+  const stops = [
+    { pos: 0.00, color: [6, 18, 64] },      // Deep midnight indigo
+    { pos: 0.18, color: [16, 48, 128] },    // Deep ocean blue
+    { pos: 0.35, color: [14, 88, 168] },    // Cobalt blue
+    { pos: 0.52, color: [12, 142, 165] },   // Seafoam teal
+    { pos: 0.70, color: [22, 182, 125] },   // Emerald green
+    { pos: 0.85, color: [75, 215, 75] },    // Bright lime green
+    { pos: 1.00, color: [165, 235, 45] },   // Vibrant chartreuse
+  ];
+
+  let lower = stops[0];
+  let upper = stops[stops.length - 1];
+
+  for (let i = 0; i < stops.length - 1; i++) {
+    if (t >= stops[i].pos && t <= stops[i + 1].pos) {
+      lower = stops[i];
+      upper = stops[i + 1];
+      break;
+    }
+  }
+
+  const range = upper.pos - lower.pos || 1.0;
+  const factor = (t - lower.pos) / range;
+
+  return [
+    Math.round(lower.color[0] + factor * (upper.color[0] - lower.color[0])),
+    Math.round(lower.color[1] + factor * (upper.color[1] - lower.color[1])),
+    Math.round(lower.color[2] + factor * (upper.color[2] - lower.color[2])),
+  ];
+}
+
 export function viridisColormap(t) {
   t = Math.max(0, Math.min(1, t));
   const r = Math.max(0, Math.min(1, -0.017 + 0.98 * t * t));
@@ -113,7 +152,7 @@ export function renderSliceToCanvas(sliceData, variable = "thetao", minVal = nul
   // Choose colormap
   let colormapFn = turboColormap;
   if (variable === "so") colormapFn = halineColormap;
-  else if (variable === "speed") colormapFn = viridisColormap;
+  else if (variable === "speed") colormapFn = nullschoolCurrentColormap;
 
   const values = sliceData.values;
 
@@ -142,56 +181,6 @@ export function renderSliceToCanvas(sliceData, variable = "thetao", minVal = nul
   }
 
   ctx.putImageData(imgData, 0, 0);
-  return canvas;
-}
-
-/**
- * Generates an SVG/Canvas arrow icon for ocean current vector billboards
- */
-export function createVectorArrowCanvas(color = "#38bdf8") {
-  const canvas = document.createElement("canvas");
-  canvas.width = 48;
-  canvas.height = 48;
-  const ctx = canvas.getContext("2d");
-
-  ctx.translate(24, 24);
-
-  // Subtle dark shadow to pop distinctly over both dark ocean and light coastlines
-  ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
-  ctx.shadowBlur = 4;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 1;
-
-  // Draw gradient tail shaft (flowing stream streak)
-  const grad = ctx.createLinearGradient(0, 16, 0, -8);
-  grad.addColorStop(0, "rgba(56, 189, 248, 0.05)");
-  grad.addColorStop(0.5, color);
-  grad.addColorStop(1, "#ffffff");
-
-  ctx.strokeStyle = grad;
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = "round";
-
-  ctx.beginPath();
-  ctx.moveTo(0, 16);
-  ctx.lineTo(0, -6);
-  ctx.stroke();
-
-  // Draw crisp hydrodynamic arrowhead
-  ctx.fillStyle = color;
-  ctx.strokeStyle = "#ffffff";
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(0, -18);
-  ctx.lineTo(8, -6);
-  ctx.lineTo(3, -7);
-  ctx.lineTo(0, -3);
-  ctx.lineTo(-3, -7);
-  ctx.lineTo(-8, -6);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
   return canvas;
 }
 

@@ -82,6 +82,11 @@ export default function Explorer() {
     geographicLabels: true,
   });
 
+  // Earth.nullschool Streamline Controls State
+  const [particleSpeed, setParticleSpeed] = useState(1.4);
+  const [particleDensity, setParticleDensity] = useState(6500);
+  const [particleColorMode, setParticleColorMode] = useState("nullschool");
+
   const [vesselsData, setVesselsData] = useState([]);
 
   const activeVariable = useMemo(() => OCEAN_VARIABLES[activeVarKey], [activeVarKey]);
@@ -211,7 +216,7 @@ export default function Explorer() {
 
     const timer = setTimeout(async () => {
       try {
-        const data = await getVectorCurrents(timeIndex, depthIndex, 10);
+        const data = await getVectorCurrents(timeIndex, depthIndex, 8);
         if (isCurrent && data?.vectors) {
           setVectorData(data.vectors);
         }
@@ -546,14 +551,101 @@ export default function Explorer() {
                   />
                 </label>
 
-                <label className="layer-toggle-row">
-                  <span className="font-medium text-gray-700">Current Velocity Vectors</span>
-                  <input
-                    type="checkbox"
-                    checked={layers.currentVectors}
-                    onChange={() => toggleLayer("currentVectors")}
-                  />
-                </label>
+                <div className="space-y-1">
+                  <label className="layer-toggle-row">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-gray-800">Ocean Currents (nullschool)</span>
+                      <span className="px-1.5 py-0.5 bg-cyan-100 text-cyan-800 text-[10px] font-bold rounded">
+                        60 FPS Flow
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={layers.currentVectors}
+                      onChange={() => toggleLayer("currentVectors")}
+                    />
+                  </label>
+
+                  {layers.currentVectors && (
+                    <div className="ml-2 pl-3 py-2 border-l-2 border-cyan-400 bg-cyan-50/40 rounded-r text-[11px] space-y-2">
+                      {/* Flow Style Selector */}
+                      <div>
+                        <span className="text-gray-600 font-medium block mb-1">Streamline Palette:</span>
+                        <div className="grid grid-cols-3 gap-1">
+                          {[
+                            { key: "nullschool", label: "Nullschool" },
+                            { key: "velocity", label: "Velocity" },
+                            { key: "biolum", label: "Biolum" },
+                          ].map((item) => (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => setParticleColorMode(item.key)}
+                              className={`py-1 px-1.5 text-[10px] rounded font-medium transition-all ${
+                                particleColorMode === item.key
+                                  ? "bg-cyan-600 text-white shadow-sm"
+                                  : "bg-white text-gray-700 hover:bg-cyan-100/60 border border-gray-200"
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Speed & Density Controls */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <span className="text-gray-600 font-medium block mb-0.5">Speed:</span>
+                          <div className="flex gap-1">
+                            {[
+                              { val: 0.8, lbl: "0.8x" },
+                              { val: 1.4, lbl: "1.4x" },
+                              { val: 2.2, lbl: "2.2x" },
+                            ].map((s) => (
+                              <button
+                                key={s.lbl}
+                                type="button"
+                                onClick={() => setParticleSpeed(s.val)}
+                                className={`flex-1 py-0.5 text-[9px] rounded font-mono ${
+                                  particleSpeed === s.val
+                                    ? "bg-cyan-600 text-white"
+                                    : "bg-white border border-gray-200 text-gray-700"
+                                }`}
+                              >
+                                {s.lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <span className="text-gray-600 font-medium block mb-0.5">Particles:</span>
+                          <div className="flex gap-1">
+                            {[
+                              { val: 4000, lbl: "4K" },
+                              { val: 6500, lbl: "6.5K" },
+                              { val: 10000, lbl: "10K" },
+                            ].map((d) => (
+                              <button
+                                key={d.lbl}
+                                type="button"
+                                onClick={() => setParticleDensity(d.val)}
+                                className={`flex-1 py-0.5 text-[9px] rounded font-mono ${
+                                  particleDensity === d.val
+                                    ? "bg-cyan-600 text-white"
+                                    : "bg-white border border-gray-200 text-gray-700"
+                                }`}
+                              >
+                                {d.lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <label className="layer-toggle-row">
                   <div className="flex items-center gap-1.5">
@@ -625,6 +717,9 @@ export default function Explorer() {
             showModelSlice={layers.modelSlice}
             vectorData={vectorData}
             showCurrentVectors={layers.currentVectors}
+            particleSpeed={particleSpeed}
+            particleDensity={particleDensity}
+            particleColorMode={particleColorMode}
             argoFloats={argoFloats}
             showArgoFleet={layers.argoFleet}
             gliders={gliders}

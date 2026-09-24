@@ -7,9 +7,9 @@ import {
 } from "../../constants/oceanData";
 import {
   renderSliceToCanvas,
-  createVectorArrowCanvas,
   createVesselIconCanvas,
 } from "../../utils/colormaps";
+import { NullschoolParticleEngine } from "../../utils/nullschoolEngine";
 
 const CESIUM_ION_TOKEN =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IkNHamxQZS1JZGF2TWoxTEMiLCJqdGkiOiJiOTgyYTdiMy05ODk2LTRiOTAtYjRjMi1mZTVkMjY1M2JjOWQiLCJpZCI6NDgwMDc4LCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3ODg0NTE0NzN9.oRVqs_bx2Vuhbr5YyK1rL0_9mZLuPVJQx-j99kQYoAk";
@@ -78,6 +78,9 @@ export default function GlobeViewer({
   clickedPoint = null,
   probeMode = "point",
   selectionRadiusKm = 100,
+  particleSpeed = 1.4,
+  particleDensity = 6500,
+  particleColorMode = "nullschool",
 }) {
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
@@ -86,8 +89,7 @@ export default function GlobeViewer({
 
   // Primitive Layer References
   const sliceLayerRef = useRef(null);
-  const vectorCollectionRef = useRef(null);
-  const vectorAnimationRemoverRef = useRef(null);
+  const nullschoolEngineRef = useRef(null);
   const argoCollectionRef = useRef(null);
   const gliderCollectionRef = useRef(null);
   const gliderTrackRef = useRef(null);
@@ -183,135 +185,55 @@ export default function GlobeViewer({
     }
   }, [sliceData, sliceVariable, showModelSlice, cesiumReady]);
 
-  // 3. Current Velocity Vectors Layer (Animated Looping Streamflow)
+  // 3a. Earth.nullschool-Style Ocean Current Particle Streamline Engine
   useEffect(() => {
     const viewer = viewerRef.current;
-    if (!viewer || viewer.isDestroyed() || !window.Cesium) return;
-    const Cesium = window.Cesium;
-
-    // Clean up previous collection and animation loop
-    if (vectorAnimationRemoverRef.current) {
-      vectorAnimationRemoverRef.current();
-      vectorAnimationRemoverRef.current = null;
-    }
-    if (vectorCollectionRef.current) {
-      viewer.scene.primitives.remove(vectorCollectionRef.current);
-      vectorCollectionRef.current = null;
-    }
-
-    if (!showCurrentVectors || !vectorData || !vectorData.length) return;
+    const container = containerRef.current;
+    if (!viewer || !container || viewer.isDestroyed() || !window.Cesium || !cesiumReady) return;
 
     try {
-      const arrowCanvas = createVectorArrowCanvas("#38bdf8");
-      const collection = viewer.scene.primitives.add(new Cesium.BillboardCollection());
-      const animatedItems = [];
-      const scratchPos = new Cesium.Cartesian3();
-
-      vectorData.forEach((vec, idx) => {
-        if (!vec || vec.speed < 0.04 || vec.lon == null || vec.lat == null) return;
-        const scale = Math.min(1.2, Math.max(0.6, vec.speed * 0.85));
-        const dirDeg = vec.direction_deg || 0;
-
-        // Drift distance proportional to physical current velocity (fast currents travel further)
-        const driftDistanceDeg = Math.min(1.6, Math.max(0.4, vec.speed * 1.0));
-        const rad = Cesium.Math.toRadians(dirDeg);
-        const cosLat = Math.max(0.15, Math.cos(Cesium.Math.toRadians(vec.lat)));
-        const dLat = driftDistanceDeg * Math.cos(rad);
-        const dLon = (driftDistanceDeg * Math.sin(rad)) / cosLat;
-
-        const startPos = Cesium.Cartesian3.fromDegrees(
-          vec.lon - dLon * 0.5,
-          vec.lat - dLat * 0.5,
-          3500
-        );
-        const endPos = Cesium.Cartesian3.fromDegrees(
-          vec.lon + dLon * 0.5,
-          vec.lat + dLat * 0.5,
-          3500
-        );
-
-        // Staggered loop phase so all arrows don't cycle at the same time
-        const phase = (idx * 0.173) % 1.0;
-        // Speed rate: loops every ~2.0 to ~4.0 seconds
-        const speedRate = Math.min(0.5, Math.max(0.25, vec.speed * 0.35));
-        const baseColor = Cesium.Color.fromCssColorString("#38bdf8");
-
-        const bb = collection.add({
-          position: startPos,
-          image: arrowCanvas,
-          rotation: Cesium.Math.toRadians(360 - dirDeg),
-          scale: scale,
-          color: baseColor.withAlpha(0.9),
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
-          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 2e7, 0.5),
-        });
-
-        animatedItems.push({
-          billboard: bb,
-          startPos,
-          endPos,
-          phase,
-          speedRate,
-          directionDeg: dirDeg,
-          baseColor,
-        });
+      const engine = new NullschoolParticleEngine(viewer, container, {
+        maxParticles: particleDensity || 6500,
+        speedScale: particleSpeed || 1.4,
+        colorMode: particleColorMode || "nullschool",
+        lineWidth: 1.6,
+        fadeFactor: 0.94,
       });
+      nullschoolEngineRef.current = engine;
 
-      vectorCollectionRef.current = collection;
-
-      // Animate arrows smoothly along their flow trajectories on every frame
-      const startTime = performance.now();
-      let lastHeading = -999;
-      let cachedHeadingRad = 0;
-
-      const removeListener = viewer.scene.preRender.addEventListener(() => {
-        if (!viewer || viewer.isDestroyed() || !animatedItems.length) return;
-        const elapsed = (performance.now() - startTime) / 1000;
-        const currentHeading = viewer.camera.heading;
-        const headingChanged = Math.abs(currentHeading - lastHeading) > 0.005;
-        if (headingChanged) {
-          lastHeading = currentHeading;
-          cachedHeadingRad = currentHeading;
-        }
-
-        const len = animatedItems.length;
-        for (let i = 0; i < len; i++) {
-          const item = animatedItems[i];
-          const progress = (elapsed * item.speedRate + item.phase) % 1.0;
-
-          // Compute interpolated position and explicitly assign to billboard.position setter
-          Cesium.Cartesian3.lerp(item.startPos, item.endPos, progress, scratchPos);
-          item.billboard.position = scratchPos;
-
-          // Seamless fade-in at stride start and fade-out at stride end
-          let alpha = 1.0;
-          if (progress < 0.2) {
-            alpha = progress / 0.2;
-          } else if (progress > 0.8) {
-            alpha = (1.0 - progress) / 0.2;
-          }
-          item.billboard.color = item.baseColor.withAlpha(alpha * 0.95);
-
-          // Update rotation relative to camera heading if camera rotated
-          if (headingChanged) {
-            item.billboard.rotation = Cesium.Math.toRadians(360 - item.directionDeg) + cachedHeadingRad;
-          }
-        }
-      });
-
-      vectorAnimationRemoverRef.current = removeListener;
-    } catch (e) {
-      console.warn("Failed to render animated current vectors:", e);
-    }
-
-    return () => {
-      if (vectorAnimationRemoverRef.current) {
-        vectorAnimationRemoverRef.current();
-        vectorAnimationRemoverRef.current = null;
+      if (showCurrentVectors && vectorData && vectorData.length) {
+        engine.setVectorData(vectorData);
+        engine.start();
       }
-    };
-  }, [vectorData, showCurrentVectors, cesiumReady]);
+
+      return () => {
+        engine.destroy();
+        nullschoolEngineRef.current = null;
+      };
+    } catch (e) {
+      console.warn("Nullschool particle streamline engine error:", e);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cesiumReady]);
+
+  // Update nullschool engine on data or parameter updates
+  useEffect(() => {
+    const engine = nullschoolEngineRef.current;
+    if (!engine) return;
+
+    engine.setOptions({
+      maxParticles: particleDensity || 6500,
+      speedScale: particleSpeed || 1.4,
+      colorMode: particleColorMode || "nullschool",
+    });
+
+    if (showCurrentVectors && vectorData && vectorData.length) {
+      engine.setVectorData(vectorData);
+      engine.start();
+    } else {
+      engine.stop();
+    }
+  }, [vectorData, showCurrentVectors, particleSpeed, particleDensity, particleColorMode]);
 
   // 4. Argo Floats Collection (Emerald Pulsing Points)
   useEffect(() => {

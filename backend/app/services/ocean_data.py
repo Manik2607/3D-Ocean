@@ -163,7 +163,11 @@ class OceanDataService:
             depth_values=depth_values,
             latitude_range=(float(latitude.min()), float(latitude.max())),
             longitude_range=(float(longitude.min()), float(longitude.max())),
-            geographical_area="Western Indian Ocean (50–100°E, 0–25°N)",
+            geographical_area=(
+                "Global World Ocean (-180° to 180°E, -80° to 90°N)"
+                if float(longitude.min()) <= -150 and float(longitude.max()) >= 150
+                else f"Regional Ocean ({float(longitude.min()):.1f}–{float(longitude.max()):.1f}°E, {float(latitude.min()):.1f}–{float(latitude.max()):.1f}°N)"
+            ),
             dataset_id=self.dataset.attrs.get('subset:datasetId', 'cmems_mod_glo_phy_my'),
             creation_date=self.dataset.attrs.get('subset:date', 'Unknown'),
         )

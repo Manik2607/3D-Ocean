@@ -189,7 +189,7 @@ export default function Explorer() {
     const timer = setTimeout(async () => {
       setIsSliceLoading(true);
       try {
-        const data = await getModelSlice(activeVarKey, timeIndex, depthIndex, 4);
+        const data = await getModelSlice(activeVarKey, timeIndex, depthIndex, 2);
         if (isCurrent && data) {
           setSliceData(data);
         }

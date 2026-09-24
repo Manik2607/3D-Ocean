@@ -1,10 +1,17 @@
 // Ocean label positions [lon, lat] - strictly geographic labels
 export const OCEAN_LABELS = [
   { name: "Indian Ocean", lon: 80.0, lat: -20.0 },
-  { name: "Pacific Ocean", lon: 179.0, lat: 0.0 },
-  { name: "Atlantic Ocean", lon: -30.0, lat: 0.0 },
+  { name: "North Pacific Ocean", lon: -165.0, lat: 30.0 },
+  { name: "South Pacific Ocean", lon: -130.0, lat: -30.0 },
+  { name: "North Atlantic Ocean", lon: -40.0, lat: 35.0 },
+  { name: "South Atlantic Ocean", lon: -20.0, lat: -25.0 },
   { name: "Arctic Ocean", lon: 0.0, lat: 85.0 },
   { name: "Southern Ocean", lon: 0.0, lat: -65.0 },
+  { name: "Mediterranean Sea", lon: 18.0, lat: 35.0 },
+  { name: "Caribbean Sea", lon: -75.0, lat: 15.0 },
+  { name: "Coral Sea", lon: 155.0, lat: -18.0 },
+  { name: "Arabian Sea", lon: 65.0, lat: 15.0 },
+  { name: "Bay of Bengal", lon: 88.0, lat: 15.0 },
 ];
 
 // Continent label positions [lon, lat]
@@ -18,20 +25,46 @@ export const CONTINENT_LABELS = [
   { name: "Antarctica", lon: 0.0, lat: -80.0 },
 ];
 
-// Major countries around the Indian Ocean
+// Major countries and landmarks around the globe
 export const COUNTRY_LABELS = [
   { name: "India", lon: 79.0, lat: 22.0 },
-  { name: "Sri Lanka", lon: 80.7, lat: 7.7 },
-  { name: "Bangladesh", lon: 90.3, lat: 23.7 },
-  { name: "Indonesia", lon: 117.0, lat: -2.0 },
+  { name: "United States", lon: -98.0, lat: 39.0 },
+  { name: "Brazil", lon: -52.0, lat: -14.0 },
+  { name: "United Kingdom", lon: -2.0, lat: 54.0 },
+  { name: "France", lon: 2.0, lat: 46.0 },
+  { name: "Japan", lon: 138.0, lat: 36.0 },
   { name: "Australia", lon: 134.0, lat: -25.0 },
-  { name: "Madagascar", lon: 46.7, lat: -19.5 },
   { name: "South Africa", lon: 24.0, lat: -30.0 },
+  { name: "Sri Lanka", lon: 80.7, lat: 7.7 },
+  { name: "Indonesia", lon: 117.0, lat: -2.0 },
+  { name: "Madagascar", lon: 46.7, lat: -19.5 },
   { name: "Oman", lon: 57.0, lat: 20.0 },
 ];
 
 // Camera Presets for Quick Cinematic Basin Navigation with Precise Bounding Boxes
 export const CAMERA_PRESETS = [
+  {
+    id: "global_view",
+    name: "Global World Globe",
+    subtext: "Complete Planetary Ocean View",
+    center: { lon: 40.0, lat: 12.0 },
+    height: 18500000,
+  },
+  {
+    id: "atlantic_ocean",
+    name: "Atlantic Ocean",
+    subtext: "Gulf Stream & Atlantic Basins",
+    bbox: [-85.0, -45.0, 15.0, 60.0],
+    center: { lon: -35.0, lat: 15.0 },
+    height: 9000000,
+  },
+  {
+    id: "pacific_ocean",
+    name: "Pacific Ocean",
+    subtext: "Kuroshio & Equatorial Current",
+    center: { lon: -160.0, lat: 5.0 },
+    height: 11500000,
+  },
   {
     id: "indian_ocean",
     name: "Indian Ocean",
@@ -39,6 +72,28 @@ export const CAMERA_PRESETS = [
     bbox: [20.0, -38.0, 120.0, 28.0],
     center: { lon: 75.0, lat: -5.0 },
     height: 6500000,
+  },
+  {
+    id: "southern_ocean",
+    name: "Southern Ocean",
+    subtext: "Antarctic Circumpolar Current",
+    center: { lon: 0.0, lat: -65.0 },
+    height: 9500000,
+  },
+  {
+    id: "arctic_ocean",
+    name: "Arctic Ocean",
+    subtext: "Polar Cap & Beaufort Gyre",
+    center: { lon: 0.0, lat: 85.0 },
+    height: 6000000,
+  },
+  {
+    id: "mediterranean_sea",
+    name: "Mediterranean Sea",
+    subtext: "Evaporative Basin & Eddies",
+    bbox: [-6.0, 30.0, 36.0, 45.0],
+    center: { lon: 18.0, lat: 36.0 },
+    height: 2600000,
   },
   {
     id: "arabian_sea",

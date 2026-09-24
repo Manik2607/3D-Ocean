@@ -33,6 +33,7 @@ class GliderService:
         self.index_csv = index_csv
         self.data_dir = data_dir
         self.df: Optional[pd.DataFrame] = None
+        self._gliders_response: Optional[GlidersResponse] = None
         self._load_index()
 
     def _load_index(self):
@@ -51,74 +52,95 @@ class GliderService:
                 self.df = provider.get_glider_index()
 
             if self.df is not None:
+                # Precompute global gliders fleet inventory once on startup
+                gliders_list = []
+                for wmo, group in self.df.groupby("wmo"):
+                    min_lat = float(group["latitude"].min())
+                    max_lat = float(group["latitude"].max())
+                    min_lon = float(group["longitude"].min())
+                    max_lon = float(group["longitude"].max())
+
+                    center_lat = (min_lat + max_lat) / 2.0
+                    center_lon = (min_lon + max_lon) / 2.0
+
+                    try:
+                        from global_land_mask import globe
+                        if globe.is_land(center_lat, center_lon):
+                            continue
+                    except Exception:
+                        pass
+
+                    valid_dates = group["date_dt"].dropna()
+                    start_d = str(valid_dates.min()) if not valid_dates.empty else "2026-01-01"
+                    end_d = str(valid_dates.max()) if not valid_dates.empty else "2026-06-23"
+
+                    max_p = float(group["pressure_max"].max()) if "pressure_max" in group else 1000.0
+                    oc = str(group["ocean"].iloc[0]) if "ocean" in group else "Global"
+                    mission_name = f"Mission_{wmo}_{oc}"
+
+                    gliders_list.append(
+                        GliderItem(
+                            glider_id=str(wmo),
+                            wmo=str(wmo),
+                            mission_name=mission_name,
+                            total_dives=len(group),
+                            date_range=GliderDateRange(start=start_d, end=end_d),
+                            bbox=GliderBBox(
+                                min_lat=round(min_lat, 4),
+                                max_lat=round(max_lat, 4),
+                                min_lon=round(min_lon, 4),
+                                max_lon=round(max_lon, 4),
+                            ),
+                            max_recorded_pressure_dbar=round(max_p, 1),
+                            sensors=[
+                                "TEMP (Sea Temperature)",
+                                "PSAL (Salinity)",
+                                "PRES (Pressure/Depth)",
+                                "DOXY (Dissolved Oxygen)",
+                                "CNDC (Conductivity)",
+                            ],
+                        )
+                    )
+
+                self._gliders_response = GlidersResponse(total_gliders=len(gliders_list), gliders=gliders_list)
+
                 logger.info(
                     f"Loaded Glider index ({settings.DATA_SOURCE.upper()} mode): "
-                    f"{len(self.df)} profiles across {self.df['wmo'].nunique()} gliders."
+                    f"{len(self.df)} profiles across {len(gliders_list)} gliders worldwide."
                 )
         except Exception as e:
             logger.error(f"Error loading Glider index: {e}")
             self.df = None
+            self._gliders_response = None
 
     def ensure_index(self):
-        if self.df is None:
+        if self.df is None or self._gliders_response is None:
             self._load_index()
-        if self.df is None:
+        if self.df is None or self._gliders_response is None:
             raise RuntimeError(f"Glider index data could not be loaded (source: {settings.DATA_SOURCE})")
 
     def get_gliders(self) -> GlidersResponse:
-        """Returns inventory and deployment status for both gliders."""
+        """Returns inventory and deployment status for all gliders worldwide."""
         self.ensure_index()
-        df = self.df
-
-        gliders_list = []
-        for wmo, group in df.groupby("wmo"):
-            min_lat = float(group["latitude"].min())
-            max_lat = float(group["latitude"].max())
-            min_lon = float(group["longitude"].min())
-            max_lon = float(group["longitude"].max())
-
-            valid_dates = group["date_dt"].dropna()
-            start_d = str(valid_dates.min()) if not valid_dates.empty else "2026-01-01"
-            end_d = str(valid_dates.max()) if not valid_dates.empty else "2026-06-23"
-
-            max_p = float(group["pressure_max"].max()) if "pressure_max" in group else 1268.8
-            mission_name = "sea006_20251220" if str(wmo) == "8901048" else "sea003_2026"
-
-            gliders_list.append(
-                GliderItem(
-                    glider_id=str(wmo),
-                    wmo=str(wmo),
-                    mission_name=mission_name,
-                    total_dives=len(group),
-                    date_range=GliderDateRange(start=start_d, end=end_d),
-                    bbox=GliderBBox(
-                        min_lat=round(min_lat, 4),
-                        max_lat=round(max_lat, 4),
-                        min_lon=round(min_lon, 4),
-                        max_lon=round(max_lon, 4),
-                    ),
-                    max_recorded_pressure_dbar=round(max_p, 1),
-                    sensors=[
-                        "TEMP (Sea Temperature)",
-                        "PSAL (Salinity)",
-                        "PRES (Pressure/Depth)",
-                        "DOXY (Dissolved Oxygen)",
-                        "CNDC (Conductivity)",
-                    ],
-                )
-            )
-
-        return GlidersResponse(total_gliders=len(gliders_list), gliders=gliders_list)
+        return self._gliders_response
 
     def get_glider_track(self, glider_id: str, downsample_factor: int = 2) -> GliderTrackResponse:
         """Returns high-density mission track points and dive coordinates."""
         self.ensure_index()
-        matches = self.df[self.df["wmo"] == str(glider_id)].sort_values(by="date_dt", ascending=True)
+        clean_wmo = str(glider_id).replace("R", "")
+        matches = self.df[self.df["wmo"].astype(str) == clean_wmo].sort_values(by="date_dt", ascending=True)
 
         if matches.empty:
             raise ValueError(f"No glider found with ID: {glider_id}")
 
-        downsample_factor = max(1, min(downsample_factor, 10))
+        # Adaptive downsampling to preserve UI responsiveness with large missions
+        total_pts = len(matches)
+        if total_pts > 2000 and downsample_factor < 6:
+            downsample_factor = 6
+        elif total_pts > 800 and downsample_factor < 3:
+            downsample_factor = 3
+
+        downsample_factor = max(1, min(downsample_factor, 15))
         sub_matches = matches.iloc[::downsample_factor]
 
         points = []

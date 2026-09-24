@@ -250,7 +250,16 @@ class ModelService:
         da_sub = da[::stride, ::stride]
         lats = da_sub["latitude"].values.astype(float).tolist()
         lons = da_sub["longitude"].values.astype(float).tolist()
-        vals = da_sub.values
+        vals = da_sub.values.copy()
+
+        # Strictly enforce ocean-only data: any land coordinates become NaN / None
+        try:
+            from global_land_mask import globe
+            mesh_lon, mesh_lat = np.meshgrid(lons, lats)
+            is_land_2d = globe.is_land(mesh_lat, mesh_lon)
+            vals = np.where(is_land_2d, np.nan, vals)
+        except Exception as e:
+            logger.debug(f"Land mask check note: {e}")
 
         # Compute basic statistics
         valid_mask = ~np.isnan(vals)
@@ -304,6 +313,20 @@ class ModelService:
 
         time_index = max(0, min(time_index, len(ds["time"]) - 1))
         time_val = str(pd.to_datetime(ds["time"].values[time_index]).date())
+
+        # Check if query point is on land (no ocean physics on continents)
+        try:
+            from global_land_mask import globe
+            if globe.is_land(latitude, longitude):
+                return PointProfileResponse(
+                    query_point=PointCoord(lat=latitude, lon=longitude),
+                    nearest_grid_point=PointCoord(lat=round(latitude, 4), lon=round(longitude, 4)),
+                    time_index=time_index,
+                    date=time_val,
+                    levels=[],
+                )
+        except Exception as e:
+            logger.debug(f"Land mask check note: {e}")
 
         # Nearest neighbor interpolation
         pt = ds.sel(latitude=latitude, longitude=longitude, method="nearest")
@@ -378,8 +401,18 @@ class ModelService:
 
         lats = uo_sub["latitude"].values
         lons = uo_sub["longitude"].values
-        u_vals = uo_sub.values
-        v_vals = vo_sub.values
+        u_vals = uo_sub.values.copy()
+        v_vals = vo_sub.values.copy()
+
+        # Strictly enforce ocean-only current vectors: any land coordinates become NaN
+        try:
+            from global_land_mask import globe
+            mesh_lon, mesh_lat = np.meshgrid(lons, lats)
+            is_land_2d = globe.is_land(mesh_lat, mesh_lon)
+            u_vals = np.where(is_land_2d, np.nan, u_vals)
+            v_vals = np.where(is_land_2d, np.nan, v_vals)
+        except Exception as e:
+            logger.debug(f"Land mask check note for vectors: {e}")
 
         vectors = []
         for i in range(len(lats)):

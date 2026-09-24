@@ -113,6 +113,25 @@ class LocalDataProvider(BaseDataProvider):
                 file_path = self.argo_dir / fname
 
         if not file_path.exists():
+            # If not yet on local disk, stream on-demand from Coriolis GDAC and cache
+            df = self.get_argo_index()
+            row = df[df["profile_id"] == clean_id]
+            if not row.empty:
+                rel_file = str(row.iloc[0]["file"])
+                gdac_url = f"https://data-argo.ifremer.fr/dac/{rel_file}"
+                logger.info(f"Streaming Argo profile on-demand from GDAC: {gdac_url}")
+                try:
+                    import requests
+                    r = requests.get(gdac_url, timeout=30)
+                    if r.status_code == 200:
+                        dest_file = self.argo_dir / os.path.basename(rel_file)
+                        dest_file.write_bytes(r.content)
+                        file_path = dest_file
+                        logger.info(f"Successfully cached Argo profile: {dest_file}")
+                except Exception as ex:
+                    logger.warning(f"Could not fetch Argo profile on-demand: {ex}")
+
+        if not file_path.exists():
             raise FileNotFoundError(f"Local Argo profile NetCDF not found for: {profile_id} at {file_path}")
 
         return xr.open_dataset(file_path)
@@ -156,6 +175,27 @@ class LocalDataProvider(BaseDataProvider):
                 fname = os.path.basename(row.iloc[0]["file"])
                 wmo_val = str(row.iloc[0]["wmo"])
                 file_path = self.glider_dir / wmo_val / fname
+
+        if not file_path.exists():
+            # If not yet on local disk, stream on-demand from OceanGliders GDAC and cache
+            df = self.get_glider_index()
+            row = df[df["profile_id"] == clean_id]
+            if not row.empty:
+                rel_file = str(row.iloc[0]["file"]).lstrip("/")
+                gdac_url = f"https://data-argo.ifremer.fr/glider/{rel_file}"
+                logger.info(f"Streaming Glider profile on-demand from GDAC: {gdac_url}")
+                try:
+                    import requests
+                    r = requests.get(gdac_url, timeout=30)
+                    if r.status_code == 200:
+                        dest_dir = self.glider_dir / clean_wmo
+                        dest_dir.mkdir(parents=True, exist_ok=True)
+                        dest_file = dest_dir / os.path.basename(rel_file)
+                        dest_file.write_bytes(r.content)
+                        file_path = dest_file
+                        logger.info(f"Successfully cached Glider profile: {dest_file}")
+                except Exception as ex:
+                    logger.warning(f"Could not fetch Glider profile on-demand: {ex}")
 
         if not file_path.exists():
             raise FileNotFoundError(f"Local Glider profile NetCDF not found for: {profile_id} at {file_path}")

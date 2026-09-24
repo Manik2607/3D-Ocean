@@ -166,8 +166,11 @@ export function renderSliceToCanvas(sliceData, variable = "thetao", minVal = nul
       const val = row[c];
       const pixelIdx = (canvasY * width + c) * 4;
 
-      if (val === null || val === undefined || isNaN(val)) {
-        // Land or missing value -> 100% transparent
+      if (val === null || val === undefined || isNaN(val) || val <= -50 || val >= 100) {
+        // Land or missing value -> 100% transparent (strictly no color on land)
+        data[pixelIdx] = 0;
+        data[pixelIdx + 1] = 0;
+        data[pixelIdx + 2] = 0;
         data[pixelIdx + 3] = 0;
       } else {
         const t = (val - effectiveMin) / range;

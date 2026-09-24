@@ -463,6 +463,13 @@ class VesselService:
             vt_lower = vessel_type.lower()
             results = [v for v in results if vt_lower in v.get("type", "").lower()]
 
+        # Strictly ensure vessels are only returned in ocean areas (no ships on land)
+        try:
+            from global_land_mask import globe
+            results = [v for v in results if globe.is_ocean(v["lat"], v["lon"])]
+        except Exception:
+            pass
+
         return results[:limit]
 
     def get_vessel_by_mmsi(self, mmsi: str) -> Optional[dict]:

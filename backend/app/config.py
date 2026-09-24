@@ -58,10 +58,12 @@ class Settings:
         DEFAULT_DATA_DIR
     )
     
-    # Dataset paths (can still be individually overridden if needed)
+    # Dataset paths (auto-detects global datasets with graceful regional fallback)
+    _cand_global_model = Path(LOCAL_DATA_ROOT) / "model" / "cmems_global_ocean_2026_06.nc"
+    _cand_regional_model = Path(LOCAL_DATA_ROOT) / "model" / "cmems_indian_ocean_2026_06.nc"
     MODEL_NETCDF_PATH: str = resolve_path(
         os.getenv("CMEMS_MODEL_PATH"),
-        Path(LOCAL_DATA_ROOT) / "model" / "cmems_indian_ocean_2026_06.nc"
+        _cand_global_model if _cand_global_model.exists() else _cand_regional_model
     )
     
     ARGO_DIR: str = resolve_path(
@@ -69,9 +71,11 @@ class Settings:
         Path(LOCAL_DATA_ROOT) / "argo"
     )
     
+    _cand_global_argo = Path(LOCAL_DATA_ROOT) / "argo" / "argo_global_2026_index.csv"
+    _cand_regional_argo = Path(LOCAL_DATA_ROOT) / "argo" / "argo_incois_indian_ocean_2026_index.csv"
     ARGO_INDEX_CSV: str = resolve_path(
         os.getenv("ARGO_INDEX_CSV"),
-        Path(LOCAL_DATA_ROOT) / "argo" / "argo_incois_indian_ocean_2026_index.csv"
+        _cand_global_argo if _cand_global_argo.exists() else _cand_regional_argo
     )
     
     GLIDER_DIR: str = resolve_path(
@@ -79,9 +83,11 @@ class Settings:
         Path(LOCAL_DATA_ROOT) / "glider"
     )
     
+    _cand_global_glider = Path(LOCAL_DATA_ROOT) / "glider" / "glider_global_index.csv"
+    _cand_regional_glider = Path(LOCAL_DATA_ROOT) / "glider" / "glider_2026_indian_ocean_index.csv"
     GLIDER_INDEX_CSV: str = resolve_path(
         os.getenv("GLIDER_INDEX_CSV"),
-        Path(LOCAL_DATA_ROOT) / "glider" / "glider_2026_indian_ocean_index.csv"
+        _cand_global_glider if _cand_global_glider.exists() else _cand_regional_glider
     )
 
     # Hugging Face Dataset Configuration

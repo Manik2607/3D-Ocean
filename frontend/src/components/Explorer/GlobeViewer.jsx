@@ -16,16 +16,16 @@ const CESIUM_ION_TOKEN =
 
 // Scientific typography & styling for geographic labels
 const getOceanLabelStyle = (Cesium) => ({
-  font: "600 16px 'Outfit', 'Segoe UI', sans-serif",
+  font: "600 15px 'Outfit', 'Segoe UI', sans-serif",
   fillColor: Cesium.Color.fromCssColorString("#7dd3fc"),
   outlineColor: Cesium.Color.fromCssColorString("#032b43"),
   outlineWidth: 4,
   style: Cesium.LabelStyle.FILL_AND_OUTLINE,
   verticalOrigin: Cesium.VerticalOrigin.CENTER,
   horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
-  disableDepthTestDistance: Number.POSITIVE_INFINITY,
-  scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.2, 1.5e8, 0.35),
-  translucencyByDistance: new Cesium.NearFarScalar(1.5e7, 1.0, 1.5e8, 0.0),
+  scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.1, 2.5e7, 0.45),
+  translucencyByDistance: new Cesium.NearFarScalar(1.5e7, 1.0, 3.5e7, 0.0),
+  distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 32000000),
 });
 
 const getContinentLabelStyle = (Cesium) => ({
@@ -36,9 +36,9 @@ const getContinentLabelStyle = (Cesium) => ({
   style: Cesium.LabelStyle.FILL_AND_OUTLINE,
   verticalOrigin: Cesium.VerticalOrigin.CENTER,
   horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
-  disableDepthTestDistance: Number.POSITIVE_INFINITY,
-  scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 1.5e8, 0.25),
-  translucencyByDistance: new Cesium.NearFarScalar(1.5e7, 1.0, 1.5e8, 0.0),
+  scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 2.5e7, 0.35),
+  translucencyByDistance: new Cesium.NearFarScalar(1.5e7, 1.0, 3.5e7, 0.0),
+  distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 30000000),
 });
 
 const getCountryLabelStyle = (Cesium) => ({
@@ -49,9 +49,9 @@ const getCountryLabelStyle = (Cesium) => ({
   style: Cesium.LabelStyle.FILL_AND_OUTLINE,
   verticalOrigin: Cesium.VerticalOrigin.CENTER,
   horizontalOrigin: Cesium.HorizontalOrigin.CENTER,
-  disableDepthTestDistance: Number.POSITIVE_INFINITY,
-  scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 1.5e8, 0.2),
-  translucencyByDistance: new Cesium.NearFarScalar(1.5e7, 1.0, 1.5e8, 0.0),
+  scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 2.0e7, 0.3),
+  translucencyByDistance: new Cesium.NearFarScalar(1.0e7, 1.0, 2.5e7, 0.0),
+  distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
 });
 
 export default function GlobeViewer({
@@ -95,6 +95,7 @@ export default function GlobeViewer({
   const gliderTrackRef = useRef(null);
   const vesselCollectionRef = useRef(null);
   const probeMarkerRef = useRef(null);
+  const labelsCollectionRef = useRef(null);
 
   // Callbacks in refs
   const onCameraChangeRef = useRef(onCameraChange);
@@ -167,10 +168,10 @@ export default function GlobeViewer({
 
       const lons = sliceData.longitudes;
       const lats = sliceData.latitudes;
-      const west = lons[0];
-      const east = lons[lons.length - 1];
-      const south = lats[0];
-      const north = lats[lats.length - 1];
+      const west = Math.min(lons[0], lons[lons.length - 1]);
+      const east = Math.max(lons[0], lons[lons.length - 1]);
+      const south = Math.min(lats[0], lats[lats.length - 1]);
+      const north = Math.max(lats[0], lats[lats.length - 1]);
 
       const provider = new Cesium.SingleTileImageryProvider({
         url: canvas.toDataURL("image/png"),
@@ -257,14 +258,13 @@ export default function GlobeViewer({
         if (lat == null || lon == null) return;
 
         const point = collection.add({
-          position: Cesium.Cartesian3.fromDegrees(Number(lon), Number(lat), 5000),
-          pixelSize: 10,
+          position: Cesium.Cartesian3.fromDegrees(Number(lon), Number(lat), 3000),
+          pixelSize: 7,
           color: Cesium.Color.fromCssColorString("#10b981"),
           outlineColor: Cesium.Color.fromCssColorString("#064e3b"),
-          outlineWidth: 2,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.4, 2e7, 0.6),
-          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
+          outlineWidth: 1.5,
+          scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.3, 2.5e7, 0.45),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 35000000),
         });
 
         point.id = {
@@ -323,14 +323,13 @@ export default function GlobeViewer({
         if (centerLat == null || centerLon == null) return;
 
         const point = collection.add({
-          position: Cesium.Cartesian3.fromDegrees(Number(centerLon), Number(centerLat), 8000),
-          pixelSize: 12,
+          position: Cesium.Cartesian3.fromDegrees(Number(centerLon), Number(centerLat), 4000),
+          pixelSize: 9,
           color: Cesium.Color.fromCssColorString("#f59e0b"),
           outlineColor: Cesium.Color.fromCssColorString("#78350f"),
-          outlineWidth: 2,
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
-          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.5, 2e7, 0.6),
-          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
+          outlineWidth: 1.5,
+          scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.4, 2.5e7, 0.5),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 35000000),
         });
 
         point.id = {
@@ -409,11 +408,10 @@ export default function GlobeViewer({
           position: Cesium.Cartesian3.fromDegrees(Number(vessel.lon), Number(vessel.lat), 1200),
           image: canvasCache[vType],
           rotation: rotationRad,
-          scale: 0.95,
+          scale: 0.9,
           color: Cesium.Color.WHITE.withAlpha(0.96),
-          disableDepthTestDistance: Number.POSITIVE_INFINITY,
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
-          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.25, 2e7, 0.55),
+          scaleByDistance: new Cesium.NearFarScalar(5e5, 1.2, 2e7, 0.5),
         });
 
         bb.id = {
@@ -518,11 +516,10 @@ export default function GlobeViewer({
         probeMarkerRef.current = viewer.entities.add({
           position: Cesium.Cartesian3.fromDegrees(lonNum, latNum, 500),
           point: {
-            pixelSize: 14,
+            pixelSize: 13,
             color: Cesium.Color.fromCssColorString("#0d9488"),
             outlineColor: Cesium.Color.WHITE,
-            outlineWidth: 3,
-            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            outlineWidth: 2.5,
           },
           label: {
             text: `Selected Point\n${latNum >= 0 ? latNum.toFixed(2) + "°N" : Math.abs(latNum).toFixed(2) + "°S"}, ${
@@ -557,6 +554,55 @@ export default function GlobeViewer({
       canvas.style.cursor = probeMode === "point" ? "default" : "crosshair";
     }
   }, [probeMode]);
+
+  // 6b. Geographic Labels Collection (Reactive to showLabels toggle, depth-tested against globe)
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !window.Cesium || !cesiumReady) return;
+    const Cesium = window.Cesium;
+
+    if (labelsCollectionRef.current) {
+      viewer.scene.primitives.remove(labelsCollectionRef.current);
+      labelsCollectionRef.current = null;
+    }
+
+    if (!showLabels) return;
+
+    try {
+      const collection = viewer.scene.primitives.add(new Cesium.LabelCollection());
+
+      const oceanStyle = getOceanLabelStyle(Cesium);
+      OCEAN_LABELS.forEach((ocean) => {
+        collection.add({
+          position: Cesium.Cartesian3.fromDegrees(ocean.lon, ocean.lat, 5000),
+          text: ocean.name,
+          ...oceanStyle,
+        });
+      });
+
+      const continentStyle = getContinentLabelStyle(Cesium);
+      CONTINENT_LABELS.forEach((continent) => {
+        collection.add({
+          position: Cesium.Cartesian3.fromDegrees(continent.lon, continent.lat, 5000),
+          text: continent.name,
+          ...continentStyle,
+        });
+      });
+
+      const countryStyle = getCountryLabelStyle(Cesium);
+      COUNTRY_LABELS.forEach((country) => {
+        collection.add({
+          position: Cesium.Cartesian3.fromDegrees(country.lon, country.lat, 5000),
+          text: country.name,
+          ...countryStyle,
+        });
+      });
+
+      labelsCollectionRef.current = collection;
+    } catch (e) {
+      console.warn("Failed to render geographic labels:", e);
+    }
+  }, [showLabels, cesiumReady]);
 
   // 7. Cesium Script Loader & High-Resolution Scientific Globe Initialization
   useEffect(() => {
@@ -617,7 +663,7 @@ export default function GlobeViewer({
           selectionIndicator: false,
           timeline: false,
           requestRenderMode: false,
-          orderIndependentTranslucency: true,
+          orderIndependentTranslucency: false, // Ensure solid opaque rendering of globe
           contextOptions: {
             webgl: {
               alpha: false,
@@ -660,31 +706,38 @@ export default function GlobeViewer({
           })
           .catch(() => console.info("3D OSM buildings layer"));
 
-        // High-resolution World Terrain with water mask & bathymetry normals
+        // High-resolution World Terrain with bathymetry normals (no water mask specular glare)
         Cesium.createWorldTerrainAsync({
-          requestWaterMask: true,
+          requestWaterMask: false,
           requestVertexNormals: true,
         })
           .then((tp) => {
-            if (!viewer.isDestroyed()) viewer.terrainProvider = tp;
+            if (!viewer.isDestroyed()) {
+              viewer.terrainProvider = tp;
+              viewer.scene.globe.showWaterEffect = false;
+            }
           })
           .catch(() => console.info("Global terrain provider loaded"));
 
-        // Atmosphere, Dynamic Sun Lighting & Scene styling
+        // Uniform Unlit Earth Lighting & Atmosphere Styling
         viewer.scene.backgroundColor = Cesium.Color.fromCssColorString("#02070d");
-        viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString("#030c14");
-        viewer.scene.globe.showGroundAtmosphere = true;
-        viewer.scene.globe.enableLighting = true; // Natural daylight illumination
-        viewer.scene.globe.depthTestAgainstTerrain = false; // Allow sub-surface & ocean floats to render above terrain
-        viewer.scene.highDynamicRange = true; // HDR tone mapping
+        viewer.scene.globe.baseColor = Cesium.Color.BLACK; // Solid opaque base
+        viewer.scene.globe.showGroundAtmosphere = false; // Pure unlit clarity without atmospheric shadows
+        viewer.scene.globe.enableLighting = false; // Strictly UNLIT: 100% uniform illumination from all angles everywhere on Earth
+        viewer.scene.globe.showWaterEffect = false; // Disable ocean specular reflection / blinding sun glare on water
+        viewer.scene.globe.depthTestAgainstTerrain = true; // Cleanly occlude back-side platforms and geometry
+        if (viewer.scene.globe.translucency) {
+          viewer.scene.globe.translucency.enabled = false; // Strictly solid opaque Earth
+        }
+        viewer.scene.highDynamicRange = false; // Clean, high-contrast daylight colors
+        if (viewer.scene.sun) {
+          viewer.scene.sun.show = false; // Completely remove the Sun from the scene
+        }
+        if (viewer.scene.moon) {
+          viewer.scene.moon.show = false; // Remove the Moon from the scene
+        }
         viewer.scene.skyAtmosphere.show = true;
-        viewer.scene.fog.enabled = true;
-        viewer.scene.fog.density = 0.0001;
-
-        // Position Sun directly over India and the Indian Ocean Basin (Solar Zenith ~78°E, ~15°N)
-        const indianOceanSolarNoon = new Date("2026-06-21T07:00:00Z");
-        viewer.clock.currentTime = Cesium.JulianDate.fromDate(indianOceanSolarNoon);
-        viewer.clock.shouldAnimate = false; // Keep the sun fixed over India and the Indian Ocean
+        viewer.scene.fog.enabled = false; // Uniform clarity across all oceans and continents
 
         if (viewer.scene.postProcessStages?.fxaa) {
           viewer.scene.postProcessStages.fxaa.enabled = true;
@@ -717,31 +770,6 @@ export default function GlobeViewer({
             destination: Cesium.Rectangle.fromDegrees(west, south, east, north),
           });
         }
-
-        // Geographic Labels Collection
-        const oceanStyle = getOceanLabelStyle(Cesium);
-        OCEAN_LABELS.forEach((ocean) => {
-          viewer.entities.add({
-            position: Cesium.Cartesian3.fromDegrees(ocean.lon, ocean.lat, 10000),
-            label: { text: ocean.name, ...oceanStyle },
-          });
-        });
-
-        const continentStyle = getContinentLabelStyle(Cesium);
-        CONTINENT_LABELS.forEach((continent) => {
-          viewer.entities.add({
-            position: Cesium.Cartesian3.fromDegrees(continent.lon, continent.lat, 10000),
-            label: { text: continent.name, ...continentStyle },
-          });
-        });
-
-        const countryStyle = getCountryLabelStyle(Cesium);
-        COUNTRY_LABELS.forEach((country) => {
-          viewer.entities.add({
-            position: Cesium.Cartesian3.fromDegrees(country.lon, country.lat, 10000),
-            label: { text: country.name, ...countryStyle },
-          });
-        });
 
         const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
 

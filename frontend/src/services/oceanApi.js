@@ -39,13 +39,20 @@ async function apiGet(endpoint, cacheKey = null, cacheMap = null) {
   }
 }
 
+const CACHE_VERSION = "v3_seamless";
+
+export function clearOceanCache() {
+  sliceCache.clear();
+  vectorCache.clear();
+}
+
 /**
  * 1. Fetch 2D horizontal ocean model slice at depth & time
  */
 export async function getModelSlice(variable = "thetao", timeIndex = 22, depthIndex = 0, stride = 4, bbox = null) {
   let url = `/model/slice?variable=${variable}&time_index=${timeIndex}&depth_index=${depthIndex}&stride=${stride}`;
   if (bbox) url += `&bbox=${encodeURIComponent(bbox)}`;
-  const cacheKey = `slice_${variable}_t${timeIndex}_d${depthIndex}_s${stride}_${bbox || "all"}`;
+  const cacheKey = `slice_${CACHE_VERSION}_${variable}_t${timeIndex}_d${depthIndex}_s${stride}_${bbox || "all"}`;
   return apiGet(url, cacheKey, sliceCache);
 }
 
@@ -55,7 +62,7 @@ export async function getModelSlice(variable = "thetao", timeIndex = 22, depthIn
 export async function getVectorCurrents(timeIndex = 22, depthIndex = 0, gridStep = 10, bbox = null) {
   let url = `/model/vector-currents?time_index=${timeIndex}&depth_index=${depthIndex}&grid_step=${gridStep}`;
   if (bbox) url += `&bbox=${encodeURIComponent(bbox)}`;
-  const cacheKey = `vec_t${timeIndex}_d${depthIndex}_g${gridStep}_${bbox || "all"}`;
+  const cacheKey = `vec_${CACHE_VERSION}_t${timeIndex}_d${depthIndex}_g${gridStep}_${bbox || "all"}`;
   return apiGet(url, cacheKey, vectorCache);
 }
 

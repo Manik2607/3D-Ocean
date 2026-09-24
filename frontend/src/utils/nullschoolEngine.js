@@ -5,6 +5,8 @@
  * spherical 3D horizon occlusion culling, and signature luminous trail fading.
  */
 
+import { isGlobalLand } from "./landMask";
+
 export class NullschoolParticleEngine {
   constructor(viewer, container, options = {}) {
     this.viewer = viewer;
@@ -126,39 +128,56 @@ export class NullschoolParticleEngine {
       return;
     }
 
+    let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
     const latSet = new Set();
     const lonSet = new Set();
+
     for (let i = 0; i < vectorData.length; i++) {
       const v = vectorData[i];
       if (v.lat != null && v.lon != null) {
+        if (v.lat < minLat) minLat = v.lat;
+        if (v.lat > maxLat) maxLat = v.lat;
+        if (v.lon < minLon) minLon = v.lon;
+        if (v.lon > maxLon) maxLon = v.lon;
         latSet.add(v.lat);
         lonSet.add(v.lon);
       }
     }
 
-    const lats = Array.from(latSet).sort((a, b) => a - b);
-    const lons = Array.from(lonSet).sort((a, b) => a - b);
+    const sortedLats = Array.from(latSet).sort((a, b) => a - b);
+    const sortedLons = Array.from(lonSet).sort((a, b) => a - b);
+    if (sortedLats.length < 2 || sortedLons.length < 2) return;
 
-    if (lats.length < 2 || lons.length < 2) return;
+    // Detect true uniform grid step (minimum step between adjacent sampled coordinates)
+    let dLat = Infinity;
+    for (let i = 1; i < sortedLats.length; i++) {
+      const diff = Math.round((sortedLats[i] - sortedLats[i - 1]) * 1000) / 1000;
+      if (diff > 0.001 && diff < dLat) dLat = diff;
+    }
+    let dLon = Infinity;
+    for (let i = 1; i < sortedLons.length; i++) {
+      const diff = Math.round((sortedLons[i] - sortedLons[i - 1]) * 1000) / 1000;
+      if (diff > 0.001 && diff < dLon) dLon = diff;
+    }
 
-    const width = lons.length;
-    const height = lats.length;
+    if (!isFinite(dLat) || dLat <= 0) dLat = 4.0;
+    if (!isFinite(dLon) || dLon <= 0) dLon = 4.0;
+
+    // Construct true regular geographic coordinate matrix spanning the full domain
+    const width = Math.round((maxLon - minLon) / dLon) + 1;
+    const height = Math.round((maxLat - minLat) / dLat) + 1;
+
     const uGrid = new Float32Array(width * height);
     const vGrid = new Float32Array(width * height);
     const speedGrid = new Float32Array(width * height);
-
-    const lonMap = new Map();
-    for (let i = 0; i < width; i++) lonMap.set(lons[i], i);
-    const latMap = new Map();
-    for (let i = 0; i < height; i++) latMap.set(lats[i], i);
 
     let maxSpeed = 0.05;
 
     for (let i = 0; i < vectorData.length; i++) {
       const item = vectorData[i];
-      const col = lonMap.get(item.lon);
-      const row = latMap.get(item.lat);
-      if (col !== undefined && row !== undefined) {
+      const col = Math.round((item.lon - minLon) / dLon);
+      const row = Math.round((item.lat - minLat) / dLat);
+      if (col >= 0 && col < width && row >= 0 && row < height) {
         const idx = row * width + col;
         const u = item.uo ?? 0;
         const v = item.vo ?? 0;
@@ -171,19 +190,17 @@ export class NullschoolParticleEngine {
     }
 
     this.grid = {
-      lons,
-      lats,
       width,
       height,
       uGrid,
       vGrid,
       speedGrid,
-      west: lons[0],
-      east: lons[lons.length - 1],
-      south: lats[0],
-      north: lats[lats.length - 1],
-      dLon: lons[1] - lons[0],
-      dLat: lats[1] - lats[0],
+      west: minLon,
+      east: maxLon,
+      south: minLat,
+      north: maxLat,
+      dLon,
+      dLat,
       maxSpeed,
     };
 
@@ -195,6 +212,8 @@ export class NullschoolParticleEngine {
    */
   sample(lon, lat) {
     if (!this.grid) return null;
+    if (isGlobalLand(lat, lon)) return null;
+
     const { west, east, south, north, width, height, dLon, dLat, uGrid, vGrid, speedGrid } = this.grid;
 
     if (lon < west || lon > east || lat < south || lat > north) {
@@ -217,12 +236,20 @@ export class NullschoolParticleEngine {
     const idx01 = r1 * width + c0;
     const idx11 = r1 * width + c1;
 
+    const spd00 = speedGrid[idx00];
+    const spd10 = speedGrid[idx10];
+    const spd01 = speedGrid[idx01];
+    const spd11 = speedGrid[idx11];
+
+    // If any neighboring corner is land (speed == 0), strictly do not bleed onto land
+    if (spd00 < 0.015 || spd10 < 0.015 || spd01 < 0.015 || spd11 < 0.015) {
+      return null;
+    }
+
     const u00 = uGrid[idx00], u10 = uGrid[idx10];
     const u01 = uGrid[idx01], u11 = uGrid[idx11];
     const v00 = vGrid[idx00], v10 = vGrid[idx10];
     const v01 = vGrid[idx01], v11 = vGrid[idx11];
-    const spd00 = speedGrid[idx00], spd10 = speedGrid[idx10];
-    const spd01 = speedGrid[idx01], spd11 = speedGrid[idx11];
 
     // Bilinear formula
     const u = (1 - s) * (1 - t) * u00 + s * (1 - t) * u10 + (1 - s) * t * u01 + s * t * u11;
@@ -249,9 +276,19 @@ export class NullschoolParticleEngine {
     if (!this.grid) return null;
     const { west, east, south, north } = this.grid;
 
-    // Re-seed randomly over bounding box
-    const lon = west + Math.random() * (east - west);
-    const lat = south + Math.random() * (north - south);
+    // Re-seed randomly over ocean domain (strictly avoid continents and land)
+    let lon = 0, lat = 0, sample = null;
+    for (let attempts = 0; attempts < 16; attempts++) {
+      lon = west + Math.random() * (east - west);
+      lat = south + Math.random() * (north - south);
+      if (isGlobalLand(lat, lon)) continue;
+      sample = this.sample(lon, lat);
+      if (sample && sample.speed >= 0.02) break;
+    }
+    if (!sample || sample.speed < 0.02) {
+      return null;
+    }
+
     const maxAge = Math.floor(40 + Math.random() * (this.options.maxAge - 40));
     const age = randomAge ? Math.floor(Math.random() * maxAge) : 0;
 
@@ -262,22 +299,30 @@ export class NullschoolParticleEngine {
       prevLat: lat,
       age,
       maxAge,
-      speed: 0,
+      speed: sample.speed,
       active: true,
     };
   }
 
   /**
-   * Horizon / Occlusion test:
-   * Determines if a point on Earth's ellipsoid is on the side facing the camera.
+   * Horizon / Ellipsoid Occlusion test:
+   * Uses Cesium's EllipsoidalOccluder to mathematically determine if a 3D coordinate
+   * on the WGS84 ellipsoid is on the camera-facing side of the Earth's horizon.
    */
   isPointVisible(cartesian, camera) {
     const Cesium = this.Cesium;
-    // Vector from globe center to point (normal on sphere)
-    // and vector from point to camera
-    Cesium.Cartesian3.subtract(camera.positionWC, cartesian, this.scratchPtToCam);
-    // Dot product between surface normal and camera vector > 0 means visible
-    return Cesium.Cartesian3.dot(cartesian, this.scratchPtToCam) > 0;
+    if (!this.occluder || !this.lastOccluderPos || !Cesium.Cartesian3.equals(this.lastOccluderPos, camera.positionWC)) {
+      this.occluder = new Cesium.EllipsoidalOccluder(this.viewer.scene.globe.ellipsoid, camera.positionWC);
+      if (!this.lastOccluderPos) this.lastOccluderPos = new Cesium.Cartesian3();
+      Cesium.Cartesian3.clone(camera.positionWC, this.lastOccluderPos);
+    }
+    // Strict WGS84 ellipsoidal horizon occlusion test
+    if (!this.occluder.isPointVisible(cartesian)) {
+      return false;
+    }
+    // In front of camera near plane
+    Cesium.Cartesian3.subtract(cartesian, camera.positionWC, this.scratchPtToCam);
+    return Cesium.Cartesian3.dot(camera.directionWC, this.scratchPtToCam) > 0;
   }
 
   /**
@@ -423,7 +468,8 @@ export class NullschoolParticleEngine {
         p.lon < this.grid.west ||
         p.lon > this.grid.east ||
         p.lat < this.grid.south ||
-        p.lat > this.grid.north
+        p.lat > this.grid.north ||
+        isGlobalLand(p.lat, p.lon)
       ) {
         this.particles[i] = this.createParticle(false);
         continue;
@@ -433,8 +479,8 @@ export class NullschoolParticleEngine {
       Cesium.Cartesian3.fromDegrees(p.prevLon, p.prevLat, 1500, scene.globe.ellipsoid, cartesian0);
       Cesium.Cartesian3.fromDegrees(p.lon, p.lat, 1500, scene.globe.ellipsoid, cartesian1);
 
-      // Occlusion test: discard if behind the 3D globe horizon
-      if (!this.isPointVisible(cartesian1, camera)) {
+      // Occlusion test: discard if EITHER endpoint is behind the 3D globe horizon
+      if (!this.isPointVisible(cartesian0, camera) || !this.isPointVisible(cartesian1, camera)) {
         continue;
       }
 

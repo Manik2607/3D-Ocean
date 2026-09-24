@@ -49,8 +49,16 @@ class ComparisonService:
         ds = self.model_service.ds
         model_times = pd.to_datetime(ds["time"].values)
         model_dates = [t.date() for t in model_times]
+        model_lats = ds["latitude"].values
+        model_lons = ds["longitude"].values
+
+        def find_nearest_grid(olat: float, olon: float) -> Tuple[float, float]:
+            lat_i = int(np.abs(model_lats - olat).argmin())
+            lon_i = int(np.abs(model_lons - olon).argmin())
+            return float(model_lats[lat_i]), float(model_lons[lon_i])
 
         matches: List[ColocatedPairItem] = []
+        max_matches = 150
 
         # Check Argo profiles in June 2026
         a_df = self.argo_service.df
@@ -60,7 +68,10 @@ class ComparisonService:
                 (a_df["date_dt"] <= "2026-06-24")
             ]
 
-            for _, row in june_argo.iterrows():
+            # Sample every 3rd profile to keep search fast across 100k+ global profiles
+            for _, row in june_argo.iloc[::3].iterrows():
+                if len(matches) >= max_matches:
+                    break
                 obs_time = row["date_dt"]
                 obs_lat = float(row["latitude"])
                 obs_lon = float(row["longitude"])
@@ -71,10 +82,7 @@ class ComparisonService:
                     time_idx = model_dates.index(obs_date)
                     model_time_val = model_times[time_idx]
                     
-                    # Snap to nearest grid coordinate
-                    nearest_lat = float(ds["latitude"].sel(latitude=obs_lat, method="nearest").values)
-                    nearest_lon = float(ds["longitude"].sel(longitude=obs_lon, method="nearest").values)
-                    
+                    nearest_lat, nearest_lon = find_nearest_grid(obs_lat, obs_lon)
                     dist_km = haversine_distance_km(obs_lat, obs_lon, nearest_lat, nearest_lon)
                     delta_hrs = abs((obs_time - model_time_val).total_seconds()) / 3600.0
 
@@ -103,14 +111,16 @@ class ComparisonService:
 
         # Check Glider profiles in June 2026
         g_df = self.glider_service.df
-        if g_df is not None:
+        if g_df is not None and len(matches) < max_matches:
             june_glider = g_df[
                 (g_df["date_dt"] >= "2026-06-01") &
                 (g_df["date_dt"] <= "2026-06-24")
             ]
 
-            # Sample every 5th glider dive to avoid overwhelming pair list
-            for _, row in june_glider.iloc[::5].iterrows():
+            # Sample glider dives to avoid overwhelming pair list
+            for _, row in june_glider.iloc[::10].iterrows():
+                if len(matches) >= max_matches:
+                    break
                 obs_time = row["date_dt"]
                 obs_lat = float(row["latitude"])
                 obs_lon = float(row["longitude"])
@@ -120,9 +130,7 @@ class ComparisonService:
                     time_idx = model_dates.index(obs_date)
                     model_time_val = model_times[time_idx]
 
-                    nearest_lat = float(ds["latitude"].sel(latitude=obs_lat, method="nearest").values)
-                    nearest_lon = float(ds["longitude"].sel(longitude=obs_lon, method="nearest").values)
-
+                    nearest_lat, nearest_lon = find_nearest_grid(obs_lat, obs_lon)
                     dist_km = haversine_distance_km(obs_lat, obs_lon, nearest_lat, nearest_lon)
                     delta_hrs = abs((obs_time - model_time_val).total_seconds()) / 3600.0
 

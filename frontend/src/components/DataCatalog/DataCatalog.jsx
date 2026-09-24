@@ -65,7 +65,7 @@ const DataCatalog = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      <main className="pt-28 px-6 pb-12 max-w-7xl mx-auto">
+      <main className="pt-16 px-6 pb-12 max-w-7xl mx-auto">
         {/* Header Title */}
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-1">

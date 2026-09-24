@@ -27,7 +27,7 @@ const Dashboard = () => {
 
       {/* Full-width slider: centered viewport-width element so images stretch left-to-right */}
       <div
-        className="relative left-1/2 right-1/2 -translate-x-1/2 w-screen mt-28"
+        className="relative left-1/2 right-1/2 -translate-x-1/2 w-screen mt-14"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
       >

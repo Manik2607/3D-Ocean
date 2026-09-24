@@ -343,7 +343,7 @@ export default function Explorer() {
         {/* Basin Views Preset Chips */}
         <div className="presets-group">
           <span className="presets-label flex items-center gap-1">
-            <FaCompass className="text-teal-600 text-xs inline" />
+            <FaCompass className="text-xs inline" style={{color: 'var(--accent)'}} />
             Basin:
           </span>
           {CAMERA_PRESETS.map((preset) => (
@@ -360,48 +360,39 @@ export default function Explorer() {
 
         {/* 3D Core / Volumetric Shape Selector & Size */}
         <div className="flex-shrink-0 flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-gray-200 shadow-xs text-xs">
+          <div className="flex items-center gap-1 p-1 rounded-lg text-xs" style={{background: 'var(--bg-card)', border: '1px solid var(--border-subtle)'}}>
             <button
               type="button"
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold transition-all text-xs ${
-                probeMode === "cylinder"
-                  ? "bg-teal-600 text-white shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
-              }`}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold transition-all text-xs"
+              style={probeMode === "cylinder" ? {background: 'var(--accent)', color: '#fff'} : {color: 'var(--text-secondary)'}}
               onClick={() => {
                 setProbeMode("cylinder");
                 setIsInspectorOpen(true);
               }}
-              title="3D Cylindrical Ocean Core"
+              title="Cylinder"
             >
               <LuCylinder className="text-sm" />
               <span>Cylinder</span>
             </button>
             <button
               type="button"
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold transition-all text-xs ${
-                probeMode === "cuboid"
-                  ? "bg-teal-600 text-white shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
-              }`}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold transition-all text-xs"
+              style={probeMode === "cuboid" ? {background: 'var(--accent)', color: '#fff'} : {color: 'var(--text-secondary)'}}
               onClick={() => {
                 setProbeMode("cuboid");
                 setIsInspectorOpen(true);
               }}
-              title="3D Cuboid Volumetric Box"
+              title="Cuboid"
             >
               <LuBox className="text-sm" />
               <span>Cuboid</span>
             </button>
             <button
               type="button"
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold transition-all text-xs ${
-                probeMode === "point"
-                  ? "bg-teal-600 text-white shadow-xs"
-                  : "text-gray-600 hover:text-gray-900"
-              }`}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold transition-all text-xs"
+              style={probeMode === "point" ? {background: 'var(--accent)', color: '#fff'} : {color: 'var(--text-secondary)'}}
               onClick={() => setProbeMode("point")}
-              title="Single-Point Sounding Station"
+              title="Point"
             >
               <LuMapPin className="text-sm" />
               <span>Point</span>
@@ -409,17 +400,14 @@ export default function Explorer() {
           </div>
 
           {probeMode !== "point" && (
-            <div className="flex items-center gap-1 text-xs bg-white px-2 py-1 rounded-lg border border-gray-200 shadow-xs">
-              <span className="text-gray-500 font-semibold text-[11px]">Radius:</span>
+            <div className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg" style={{background: 'var(--bg-card)', border: '1px solid var(--border-subtle)'}}>
+              <span className="font-semibold text-[11px]" style={{color: 'var(--text-muted)'}}>R:</span>
               {[50, 100, 200, 350].map((r) => (
                 <button
                   key={r}
                   type="button"
-                  className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold transition-all ${
-                    selectionRadiusKm === r
-                      ? "bg-teal-600 text-white"
-                      : "bg-gray-50 text-gray-600 hover:bg-gray-100 border border-gray-200"
-                  }`}
+                  className="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold transition-all"
+                  style={selectionRadiusKm === r ? {background: 'var(--accent)', color: '#fff'} : {background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'}}
                   onClick={() => setSelectionRadiusKm(r)}
                 >
                   {r}km
@@ -435,9 +423,9 @@ export default function Explorer() {
             type="button"
             className="preset-btn flex items-center gap-1.5"
             onClick={() => setIsUiHidden(!isUiHidden)}
-            title={isUiHidden ? "Show Workstation Panels" : "Expand 3D View"}
+            title={isUiHidden ? "Show Panels" : "Expand View"}
           >
-            {isUiHidden ? <FaEye className="text-teal-600" /> : <FaEyeSlash className="text-gray-500" />}
+            {isUiHidden ? <FaEye style={{color: 'var(--accent)'}} /> : <FaEyeSlash style={{color: 'var(--text-muted)'}} />}
             <span>{isUiHidden ? "Show Panels" : "Expand View"}</span>
           </button>
         </div>
@@ -451,10 +439,10 @@ export default function Explorer() {
             {/* Section 1: Variable Selector */}
             <div>
               <div className="control-section-header">
-                <span className="control-section-title">1. Ocean Variable</span>
+                <span className="control-section-title">Variable</span>
                 {isSliceLoading && (
                   <span className="flex items-center gap-1 text-[10px] text-teal-600 font-mono font-medium">
-                    <FaSpinner className="animate-spin text-xs" /> Syncing
+                    <FaSpinner className="animate-spin text-xs" />
                   </span>
                 )}
               </div>
@@ -489,9 +477,9 @@ export default function Explorer() {
             {/* Section 2: Vertical Depth Slicer */}
             <div className="depth-control-card">
               <div className="control-section-header">
-                <span className="control-section-title">2. Vertical Depth Slicer</span>
-                <span className="text-[10px] font-mono text-gray-500">
-                  Level {depthIndex + 1} / {CMEMS_DEPTH_LEVELS.length}
+                <span className="control-section-title">Depth</span>
+                <span className="text-[10px] font-mono" style={{color: 'var(--text-muted)'}}>
+                  {depthIndex + 1}/{CMEMS_DEPTH_LEVELS.length}
                 </span>
               </div>
 
@@ -529,8 +517,8 @@ export default function Explorer() {
 
               <div className="depth-value-banner">
                 <span>Selected Depth:</span>
-                <strong className="text-teal-700 font-mono text-xs">
-                  {currentDepth.depth_m.toFixed(2)} m ({currentDepth.name})
+                <strong className="font-mono text-xs" style={{ color: "var(--accent)" }}>
+                  {currentDepth.depth_m.toFixed(2)} m {currentDepth.zone ? `(${currentDepth.zone})` : ""}
                 </strong>
               </div>
             </div>
@@ -538,12 +526,12 @@ export default function Explorer() {
             {/* Section 3: Observation Layers */}
             <div>
               <div className="control-section-header">
-                <span className="control-section-title">3. Layers & Fleet</span>
-                <FaLayerGroup className="text-gray-400 text-xs" />
+                <span className="control-section-title">Layers</span>
+                <FaLayerGroup className="text-xs" style={{color: 'var(--text-muted)'}} />
               </div>
               <div className="layers-list">
                 <label className="layer-toggle-row">
-                  <span className="font-medium text-gray-700">2D Model Grid Heatmap</span>
+                  <span className="font-medium">Heatmap Grid</span>
                   <input
                     type="checkbox"
                     checked={layers.modelSlice}
@@ -554,9 +542,9 @@ export default function Explorer() {
                 <div className="space-y-1">
                   <label className="layer-toggle-row">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-semibold text-gray-800">Ocean Currents (nullschool)</span>
-                      <span className="px-1.5 py-0.5 bg-cyan-100 text-cyan-800 text-[10px] font-bold rounded">
-                        60 FPS Flow
+                      <span className="font-semibold">Currents Flow</span>
+                      <span className="px-1 py-0.5 text-[9px] font-bold rounded" style={{background: 'var(--accent-glow)', color: 'var(--accent)'}}>
+                        60fps
                       </span>
                     </div>
                     <input
@@ -567,10 +555,9 @@ export default function Explorer() {
                   </label>
 
                   {layers.currentVectors && (
-                    <div className="ml-2 pl-3 py-2 border-l-2 border-cyan-400 bg-cyan-50/40 rounded-r text-[11px] space-y-2">
-                      {/* Flow Style Selector */}
+                    <div className="ml-2 pl-3 py-2 rounded-r text-[11px] space-y-2" style={{borderLeft: '2px solid var(--accent)', background: 'var(--accent-glow)'}}>
                       <div>
-                        <span className="text-gray-600 font-medium block mb-1">Streamline Palette:</span>
+                        <span className="font-medium block mb-1" style={{color: 'var(--text-muted)', fontSize: '10px'}}>Palette</span>
                         <div className="grid grid-cols-3 gap-1">
                           {[
                             { key: "nullschool", label: "Nullschool" },
@@ -583,9 +570,10 @@ export default function Explorer() {
                               onClick={() => setParticleColorMode(item.key)}
                               className={`py-1 px-1.5 text-[10px] rounded font-medium transition-all ${
                                 particleColorMode === item.key
-                                  ? "bg-cyan-600 text-white shadow-sm"
-                                  : "bg-white text-gray-700 hover:bg-cyan-100/60 border border-gray-200"
+                                  ? "text-white shadow-sm"
+                                  : "border hover:opacity-80"
                               }`}
+                              style={particleColorMode === item.key ? {background: 'var(--accent)'} : {background: 'var(--bg-card)', color: 'var(--text-secondary)', borderColor: 'var(--border-subtle)'}}
                             >
                               {item.label}
                             </button>
@@ -596,7 +584,7 @@ export default function Explorer() {
                       {/* Speed & Density Controls */}
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <span className="text-gray-600 font-medium block mb-0.5">Speed:</span>
+                          <span className="font-medium block mb-0.5" style={{color: 'var(--text-muted)', fontSize: '10px'}}>Speed</span>
                           <div className="flex gap-1">
                             {[
                               { val: 0.8, lbl: "0.8x" },
@@ -607,11 +595,8 @@ export default function Explorer() {
                                 key={s.lbl}
                                 type="button"
                                 onClick={() => setParticleSpeed(s.val)}
-                                className={`flex-1 py-0.5 text-[9px] rounded font-mono ${
-                                  particleSpeed === s.val
-                                    ? "bg-cyan-600 text-white"
-                                    : "bg-white border border-gray-200 text-gray-700"
-                                }`}
+                                className={`flex-1 py-0.5 text-[9px] rounded font-mono`}
+                                style={particleSpeed === s.val ? {background: 'var(--accent)', color: '#fff'} : {background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'}}
                               >
                                 {s.lbl}
                               </button>
@@ -620,7 +605,7 @@ export default function Explorer() {
                         </div>
 
                         <div>
-                          <span className="text-gray-600 font-medium block mb-0.5">Particles:</span>
+                          <span className="font-medium block mb-0.5" style={{color: 'var(--text-muted)', fontSize: '10px'}}>Density</span>
                           <div className="flex gap-1">
                             {[
                               { val: 4000, lbl: "4K" },
@@ -631,11 +616,8 @@ export default function Explorer() {
                                 key={d.lbl}
                                 type="button"
                                 onClick={() => setParticleDensity(d.val)}
-                                className={`flex-1 py-0.5 text-[9px] rounded font-mono ${
-                                  particleDensity === d.val
-                                    ? "bg-cyan-600 text-white"
-                                    : "bg-white border border-gray-200 text-gray-700"
-                                }`}
+                                className={`flex-1 py-0.5 text-[9px] rounded font-mono`}
+                                style={particleDensity === d.val ? {background: 'var(--accent)', color: '#fff'} : {background: 'var(--bg-card)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'}}
                               >
                                 {d.lbl}
                               </button>
@@ -649,9 +631,9 @@ export default function Explorer() {
 
                 <label className="layer-toggle-row">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-gray-700">Argo Profiling Floats</span>
-                    <span className="px-1.5 py-0.2 bg-teal-50 text-teal-700 text-[10px] rounded font-mono">
-                      {argoFloats.length || "123"}
+                    <span className="font-medium">Argo Floats</span>
+                    <span className="px-1 py-0.5 text-[9px] rounded font-mono" style={{background: 'var(--accent-glow)', color: 'var(--accent)'}}>
+                      {argoFloats.length || "—"}
                     </span>
                   </div>
                   <input
@@ -663,9 +645,9 @@ export default function Explorer() {
 
                 <label className="layer-toggle-row">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-gray-700">Underwater Gliders</span>
-                    <span className="px-1.5 py-0.2 bg-amber-50 text-amber-700 text-[10px] rounded font-mono">
-                      {gliders.length || "2"}
+                    <span className="font-medium">Gliders</span>
+                    <span className="px-1 py-0.5 text-[9px] rounded font-mono" style={{background: 'rgba(245,158,11,0.15)', color: '#f59e0b'}}>
+                      {gliders.length || "—"}
                     </span>
                   </div>
                   <input
@@ -677,9 +659,9 @@ export default function Explorer() {
 
                 <label className="layer-toggle-row">
                   <div className="flex items-center gap-1.5">
-                    <span className="font-medium text-gray-700">Live Maritime Vessels (AIS)</span>
-                    <span className="px-1.5 py-0.2 bg-cyan-50 text-cyan-700 text-[10px] rounded font-mono">
-                      {vesselsData.length || "Live"}
+                    <span className="font-medium">Vessels (AIS)</span>
+                    <span className="px-1 py-0.5 text-[9px] rounded font-mono" style={{background: 'rgba(6,182,212,0.15)', color: '#06b6d4'}}>
+                      {vesselsData.length || "—"}
                     </span>
                   </div>
                   <input
@@ -690,7 +672,7 @@ export default function Explorer() {
                 </label>
 
                 <label className="layer-toggle-row">
-                  <span className="font-medium text-gray-700">Geographic Ocean Labels</span>
+                  <span className="font-medium">Geo Labels</span>
                   <input
                     type="checkbox"
                     checked={layers.geographicLabels}
@@ -735,29 +717,24 @@ export default function Explorer() {
           {/* Floating Hover Telemetry Pill */}
           <div className="viewport-telemetry-pill">
             <span className={liveSampleValue !== null ? "pulse-teal-dot" : "pulse-red-dot"} />
-            <span className="font-mono text-gray-900 font-bold">
+            <span className="font-mono font-semibold" style={{color: 'var(--text-primary)', fontSize: '11px'}}>
               {cursorCoords.lat >= 0 ? `${cursorCoords.lat.toFixed(2)}°N` : `${Math.abs(cursorCoords.lat).toFixed(2)}°S`},{" "}
               {cursorCoords.lon >= 0 ? `${cursorCoords.lon.toFixed(2)}°E` : `${Math.abs(cursorCoords.lon).toFixed(2)}°W`}
             </span>
-            <span className="text-gray-300">|</span>
-            <span>
-              Depth: <strong className="text-teal-700">{currentDepth.depth_m}m</strong>
+            <span style={{color: 'var(--border-medium)'}}>·</span>
+            <span style={{fontSize: '11px'}}>
+              <strong style={{color: 'var(--accent)'}}>{currentDepth.depth_m}m</strong>
             </span>
-            <span className="text-gray-300">|</span>
-            <span>
-              {activeVariable.name}:{" "}
+            <span style={{color: 'var(--border-medium)'}}>·</span>
+            <span style={{fontSize: '11px'}}>
               <strong
-                className={`font-mono font-bold ${
-                  liveSampleValue !== null ? "text-teal-700" : "text-red-600"
-                }`}
+                className="font-mono"
+                style={{color: liveSampleValue !== null ? 'var(--accent)' : 'var(--danger)'}}
               >
                 {liveSampleValue !== null
                   ? `${liveSampleValue.toFixed(2)} ${activeVariable.unit}`
-                  : "-1.00 (Land / No Data)"}
+                  : "No Data"}
               </strong>
-            </span>
-            <span className="text-[10px] text-gray-400 hidden sm:inline">
-              (Touch / click ocean to inspect profile)
             </span>
           </div>
 
@@ -794,7 +771,7 @@ export default function Explorer() {
             <div className="time-scrubber-box">
               <div className="time-labels">
                 <span>01 Jun 2026</span>
-                <span className="font-semibold text-teal-800">Monsoon Onset (Daily)</span>
+                <span className="font-semibold" style={{color: 'var(--accent)'}}>Daily</span>
                 <span>23 Jun 2026</span>
               </div>
               <input
@@ -828,12 +805,12 @@ export default function Explorer() {
 
           {/* Floating Colorbar Widget */}
           <div className="viewport-colorbar">
-            <div className="flex justify-between items-center text-[10px] font-semibold text-gray-700">
+            <div className="flex justify-between items-center text-[10px] font-semibold" style={{color: 'var(--text-secondary)'}}>
               <span>{activeVariable.name}</span>
-              <span className="text-teal-600">{activeVariable.unit}</span>
+              <span style={{color: 'var(--accent)'}}>{activeVariable.unit}</span>
             </div>
             <div className={`colorbar-track-bar bg-gradient-to-r ${activeVariable.gradient}`} />
-            <div className="flex justify-between text-[10px] font-mono text-gray-500">
+            <div className="flex justify-between text-[10px] font-mono" style={{color: 'var(--text-muted)'}}>
               <span>{activeVariable.min}</span>
               <span className="text-[9px] uppercase">{activeVariable.palette}</span>
               <span>{activeVariable.max}</span>
@@ -857,12 +834,12 @@ export default function Explorer() {
           <aside className="explorer-inspector">
               <div className="inspector-top">
                 <div className="flex items-center gap-2">
-                  <FaMapMarkerAlt className="text-teal-600 text-sm" />
+                  <FaMapMarkerAlt style={{color: 'var(--accent)'}} className="text-sm" />
                   <div>
-                    <h2 className="text-xs font-bold text-gray-900 uppercase tracking-wide">
-                      Water Column Sounding
+                    <h2 className="text-xs font-bold uppercase tracking-wide" style={{color: 'var(--text-primary)'}}>
+                      Water Column
                     </h2>
-                    <span className="text-[11px] text-teal-700 font-mono font-medium">
+                    <span className="text-[11px] font-mono font-medium" style={{color: 'var(--accent)'}}>
                       {clickedPoint?.lat}°N, {clickedPoint?.lon}°E
                     </span>
                   </div>
@@ -878,45 +855,36 @@ export default function Explorer() {
               </div>
 
               {isProfileLoading ? (
-                <div className="flex flex-col items-center justify-center py-12 text-gray-500 text-xs">
-                  <FaSpinner className="animate-spin text-xl mb-2 text-teal-600" />
-                  <span>Extracting NetCDF Profile...</span>
+                <div className="flex flex-col items-center justify-center py-10 text-xs" style={{color: 'var(--text-muted)'}}>
+                  <FaSpinner className="animate-spin text-xl mb-2" style={{color: 'var(--accent)'}} />
+                  <span>Loading profile...</span>
                 </div>
               ) : (
                 /* Water Column Sounding & 3D Volumetric Core */
                 <div className="flex flex-col gap-3">
                 {/* Red Warning Banner when clicked coordinate is on land or outside model bounds */}
                 {!hasValidOceanData && !isProfileLoading && (
-                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2.5 text-red-800 animate-fadeIn">
-                    <FaExclamationTriangle className="text-red-500 text-sm mt-0.5 flex-shrink-0" />
-                    <div className="flex flex-col gap-0.5">
-                      <strong className="text-xs font-bold text-red-900">
-                        No Ocean Model Data Available at this Coordinate
-                      </strong>
-                      <p className="text-[11px] text-red-700 leading-tight">
-                        The selected coordinate ({clickedPoint.lat >= 0 ? `${clickedPoint.lat.toFixed(2)}°N` : `${Math.abs(clickedPoint.lat).toFixed(2)}°S`}, {clickedPoint.lon >= 0 ? `${clickedPoint.lon.toFixed(2)}°E` : `${Math.abs(clickedPoint.lon).toFixed(2)}°W`}) falls on continental land or outside the active CMEMS numerical ocean model grid.
-                      </p>
-                      <span className="text-[10px] font-mono text-red-600 mt-1 font-bold">
-                        Telemetry Value: -1 (N/A)
-                      </span>
+                  <div className="p-2.5 rounded-lg flex items-center gap-2 animate-fadeIn" style={{background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)'}}>
+                    <FaExclamationTriangle className="text-sm flex-shrink-0" style={{color: '#ef4444'}} />
+                    <div>
+                      <strong className="text-xs font-bold" style={{color: '#fca5a5'}}>No ocean data</strong>
+                      <p className="text-[10px] leading-tight mt-0.5" style={{color: '#f87171'}}>Land or outside model domain</p>
                     </div>
                   </div>
                 )}
 
                 {/* Mode Switcher & Radius inside Inspector */}
-                <div className="flex flex-col gap-1.5 p-2 rounded-lg bg-gray-50 border border-gray-200">
+                <div className="flex flex-col gap-1.5 p-2 rounded-lg" style={{background: 'var(--bg-card)', border: '1px solid var(--border-subtle)'}}>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-gray-800 uppercase tracking-wide">
-                      Extraction Geometry
+                    <span className="text-[10px] font-bold uppercase tracking-wide" style={{color: 'var(--text-muted)'}}>
+                      Geometry
                     </span>
                     <div className="flex gap-1">
                       <button
                         type="button"
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold transition-all ${
-                          probeMode === "cylinder"
-                            ? "bg-teal-600 text-white shadow-xs"
-                            : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-100"
-                        }`}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold transition-all"
+                      style={probeMode === "cylinder" ? {background: 'var(--accent)', color: '#fff'} : {background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'
+                        }}
                         onClick={() => setProbeMode("cylinder")}
                       >
                         <LuCylinder className="text-xs" />
@@ -924,11 +892,8 @@ export default function Explorer() {
                       </button>
                       <button
                         type="button"
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold transition-all ${
-                          probeMode === "cuboid"
-                            ? "bg-teal-600 text-white shadow-xs"
-                            : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-100"
-                        }`}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold transition-all"
+                      style={probeMode === "cuboid" ? {background: 'var(--accent)', color: '#fff'} : {background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'}}
                         onClick={() => setProbeMode("cuboid")}
                       >
                         <LuBox className="text-xs" />
@@ -936,11 +901,8 @@ export default function Explorer() {
                       </button>
                       <button
                         type="button"
-                        className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold transition-all ${
-                          probeMode === "point"
-                            ? "bg-teal-600 text-white shadow-xs"
-                            : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-100"
-                        }`}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold transition-all"
+                      style={probeMode === "point" ? {background: 'var(--accent)', color: '#fff'} : {background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'}}
                         onClick={() => setProbeMode("point")}
                       >
                         <LuMapPin className="text-xs" />
@@ -950,18 +912,16 @@ export default function Explorer() {
                   </div>
 
                   {probeMode !== "point" && (
-                    <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 text-xs">
-                      <span className="text-[11px] text-gray-600 font-medium">Core Radius:</span>
+                    <div className="flex items-center justify-between pt-1 text-xs" style={{borderTop: '1px solid var(--border-subtle)'}}>
+                      <span className="text-[10px] font-medium" style={{color: 'var(--text-muted)'}}>Radius</span>
                       <div className="flex gap-1">
                         {[50, 100, 200, 350].map((r) => (
                           <button
                             key={r}
                             type="button"
-                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-all ${
-                              selectionRadiusKm === r
-                                ? "bg-teal-600 text-white"
-                                : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-100"
-                            }`}
+                            className="px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-all"
+                            style={selectionRadiusKm === r ? {background: 'var(--accent)', color: '#fff'} : {background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'
+                            }}
                             onClick={() => setSelectionRadiusKm(r)}
                           >
                             {r}km
@@ -972,20 +932,22 @@ export default function Explorer() {
                   )}
 
                   {/* Quick Region Presets in Inspector */}
-                  <div className="flex items-center justify-between pt-1 border-t border-gray-200/60 text-[10px] text-gray-500">
-                    <span>Quick Ocean Sites:</span>
+                  <div className="flex items-center justify-between pt-1 text-[10px]" style={{borderTop: '1px solid var(--border-subtle)', color: 'var(--text-muted)'}}>
+                    <span>Quick Sites</span>
                     <div className="flex gap-1">
                       <button
                         type="button"
                         onClick={() => handleQuickRegionPick(13.4, 85.2, "bay_bengal")}
-                        className="px-1.5 py-0.5 rounded bg-white hover:bg-teal-50 hover:text-teal-700 border border-gray-200 font-medium transition-colors"
+                        className="px-1.5 py-0.5 rounded font-medium transition-colors"
+                        style={{background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'}}
                       >
                         Bay of Bengal
                       </button>
                       <button
                         type="button"
                         onClick={() => handleQuickRegionPick(10.0, 71.5, "arabian_sea")}
-                        className="px-1.5 py-0.5 rounded bg-white hover:bg-teal-50 hover:text-teal-700 border border-gray-200 font-medium transition-colors"
+                        className="px-1.5 py-0.5 rounded font-medium transition-colors"
+                        style={{background: 'var(--bg-elevated)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)'}}
                       >
                         Arabian Sea
                       </button>
@@ -1012,7 +974,7 @@ export default function Explorer() {
 
                 <div className="sounding-metrics-grid">
                   <div className="sounding-stat-card">
-                    <div className="sounding-stat-label">Surface Temp</div>
+                    <div className="sounding-stat-label">Srf Temp</div>
                     <div
                       className={`sounding-stat-value ${
                         hasValidOceanData ? "text-teal-700" : "text-red-600 font-bold"
@@ -1026,10 +988,10 @@ export default function Explorer() {
                   </div>
 
                   <div className="sounding-stat-card">
-                    <div className="sounding-stat-label">Slice Temp ({currentDepth.depth_m}m)</div>
+                    <div className="sounding-stat-label">Temp @{currentDepth.depth_m}m</div>
                     <div
                       className={`sounding-stat-value ${
-                        hasValidOceanData ? "text-gray-900" : "text-red-600 font-bold"
+                        hasValidOceanData ? "text-slate-900" : "text-red-600 font-bold"
                       }`}
                     >
                       {hasValidOceanData && selectedLevel?.thetao != null
@@ -1040,7 +1002,7 @@ export default function Explorer() {
                   </div>
 
                   <div className="sounding-stat-card">
-                    <div className="sounding-stat-label">Salinity ({currentDepth.depth_m}m)</div>
+                    <div className="sounding-stat-label">Sal @{currentDepth.depth_m}m</div>
                     <div
                       className={`sounding-stat-value ${
                         hasValidOceanData ? "text-blue-700" : "text-red-600 font-bold"
@@ -1054,7 +1016,7 @@ export default function Explorer() {
                   </div>
 
                   <div className="sounding-stat-card">
-                    <div className="sounding-stat-label">Current Velocity</div>
+                    <div className="sounding-stat-label">Velocity</div>
                     <div
                       className={`sounding-stat-value ${
                         hasValidOceanData ? "text-emerald-700" : "text-red-600 font-bold"
@@ -1070,28 +1032,30 @@ export default function Explorer() {
 
                 {/* Thermocline Core Depth Banner */}
                 {hasValidOceanData ? (
-                  <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-100">
-                    <div className="flex justify-between items-center text-xs text-gray-600 mb-1.5">
+                  <div className="p-2 rounded-lg" style={{background: 'var(--bg-card)', border: '1px solid var(--border-subtle)'}}>
+                    <div className="flex justify-between items-center text-xs mb-1.5" style={{color: 'var(--text-secondary)'}}>
                       <span className="flex items-center gap-1 font-medium">
-                        <FaChartLine className="text-teal-600" />
-                        Thermocline Core Depth
+                        <FaChartLine style={{color: 'var(--accent)'}} />
+                        Thermocline
                       </span>
-                      <strong className="text-teal-800 font-mono">
-                        {thermoclineInfo.depth.toFixed(1)} m
+                      <strong className="font-mono" style={{color: 'var(--accent)'}}>
+                        {thermoclineInfo.depth.toFixed(1)}m
                       </strong>
                     </div>
-                    <div className="w-full h-1.5 rounded-full bg-gray-200 overflow-hidden">
+                    <div className="w-full h-1 rounded-full overflow-hidden" style={{background: 'var(--bg-elevated)'}}>
                       <div
-                        className="h-full bg-teal-600"
+                        className="h-full rounded-full"
                         style={{
                           width: `${Math.min(100, Math.max(10, (thermoclineInfo.depth / 300) * 100))}%`,
+                          background: 'var(--accent)',
+                          boxShadow: '0 0 8px var(--accent-glow-strong)',
                         }}
                       />
                     </div>
                   </div>
                 ) : (
-                  <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-center text-xs text-red-700 font-mono">
-                    Thermocline Depth: -1 m (Land / Out of Domain)
+                  <div className="p-2 rounded-lg text-center text-xs font-mono" style={{background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', color: '#f87171'}}>
+                    No thermocline data
                   </div>
                 )}
 
@@ -1132,11 +1096,7 @@ export default function Explorer() {
                   </div>
                 )}
 
-                <p className="text-[11px] text-gray-500 leading-normal">
-                  {probeMode !== "point"
-                    ? "Drag the 3D core to rotate. Moving the depth slider slices through the water column with real-time temperature and salinity cross-sections."
-                    : "Sampled across 36 discrete vertical depth levels using memory-mapped CMEMS Global 1/12° physics reanalysis."}
-                </p>
+
 
                 <button
                   type="button"

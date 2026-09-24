@@ -840,7 +840,7 @@ export default function ObservationInspector({
                           y1={y}
                           x2={chartW - pad.right}
                           y2={y}
-                          stroke="#f1f5f9"
+                          stroke="#e2e8f0"
                           strokeDasharray="2 2"
                         />
                         <text

@@ -45,14 +45,14 @@ export const COUNTRY_LABELS = [
 export const CAMERA_PRESETS = [
   {
     id: "global_view",
-    name: "Global World Globe",
+    name: "Global",
     subtext: "Complete Planetary Ocean View",
     center: { lon: 40.0, lat: 12.0 },
     height: 18500000,
   },
   {
     id: "atlantic_ocean",
-    name: "Atlantic Ocean",
+    name: "Atlantic",
     subtext: "Gulf Stream & Atlantic Basins",
     bbox: [-85.0, -45.0, 15.0, 60.0],
     center: { lon: -35.0, lat: 15.0 },
@@ -60,7 +60,7 @@ export const CAMERA_PRESETS = [
   },
   {
     id: "pacific_ocean",
-    name: "Pacific Ocean",
+    name: "Pacific",
     subtext: "Kuroshio & Equatorial Current",
     center: { lon: -160.0, lat: 5.0 },
     height: 11500000,
@@ -75,21 +75,21 @@ export const CAMERA_PRESETS = [
   },
   {
     id: "southern_ocean",
-    name: "Southern Ocean",
+    name: "Southern",
     subtext: "Antarctic Circumpolar Current",
     center: { lon: 0.0, lat: -65.0 },
     height: 9500000,
   },
   {
     id: "arctic_ocean",
-    name: "Arctic Ocean",
+    name: "Arctic",
     subtext: "Polar Cap & Beaufort Gyre",
     center: { lon: 0.0, lat: 85.0 },
     height: 6000000,
   },
   {
     id: "mediterranean_sea",
-    name: "Mediterranean Sea",
+    name: "Mediterranean",
     subtext: "Evaporative Basin & Eddies",
     bbox: [-6.0, 30.0, 36.0, 45.0],
     center: { lon: 18.0, lat: 36.0 },

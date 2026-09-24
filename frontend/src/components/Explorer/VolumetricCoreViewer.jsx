@@ -564,33 +564,81 @@ export default function VolumetricCoreViewer({
         </div>
       </div>
 
-      {/* Statistics Card matching Dashboard.jsx */}
+      {/* Statistics Cards — Dark Theme */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="p-1.5 rounded-lg bg-gray-50 border border-gray-200 text-center">
-          <span className="text-[10px] font-semibold text-gray-500 uppercase block">Min Core</span>
-          <strong className={`text-xs font-mono ${hasValidOceanData ? "text-gray-800" : "text-red-600 font-bold"}`}>
+        <div
+          className="p-1.5 rounded-lg text-center"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)" }}
+        >
+          <span
+            className="text-[10px] font-semibold uppercase block"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Min Core
+          </span>
+          <strong
+            className="text-xs font-mono"
+            style={{ color: hasValidOceanData ? "var(--text-primary)" : "var(--danger)" }}
+          >
             {coreStats.minVal} {unit}
           </strong>
         </div>
-        <div className="p-1.5 rounded-lg bg-teal-50 border border-teal-200 text-center">
-          <span className="text-[10px] font-semibold text-teal-700 uppercase block">Mean Core</span>
-          <strong className={`text-xs font-mono font-bold ${hasValidOceanData ? "text-teal-900" : "text-red-600"}`}>
+        <div
+          className="p-1.5 rounded-lg text-center"
+          style={{
+            background: "var(--accent-glow)",
+            border: "1px solid rgba(20,184,166,0.3)",
+          }}
+        >
+          <span
+            className="text-[10px] font-semibold uppercase block"
+            style={{ color: "var(--accent)" }}
+          >
+            Mean Core
+          </span>
+          <strong
+            className="text-xs font-mono font-bold"
+            style={{ color: hasValidOceanData ? "var(--accent)" : "var(--danger)" }}
+          >
             {coreStats.meanVal} {unit}
           </strong>
         </div>
-        <div className="p-1.5 rounded-lg bg-gray-50 border border-gray-200 text-center">
-          <span className="text-[10px] font-semibold text-gray-500 uppercase block">Max Core</span>
-          <strong className={`text-xs font-mono ${hasValidOceanData ? "text-gray-800" : "text-red-600 font-bold"}`}>
+        <div
+          className="p-1.5 rounded-lg text-center"
+          style={{ background: "var(--bg-card)", border: "1px solid var(--border-subtle)" }}
+        >
+          <span
+            className="text-[10px] font-semibold uppercase block"
+            style={{ color: "var(--text-muted)" }}
+          >
+            Max Core
+          </span>
+          <strong
+            className="text-xs font-mono"
+            style={{ color: hasValidOceanData ? "var(--text-primary)" : "var(--danger)" }}
+          >
             {coreStats.maxVal} {unit}
           </strong>
         </div>
       </div>
 
       {/* Land / Ocean Ratio & Footprint */}
-      <div className="flex items-center justify-between px-2.5 py-1 rounded bg-gray-50 border border-gray-200 text-[11px] text-gray-600">
+      <div
+        className="flex items-center justify-between px-2.5 py-1.5 rounded text-[11px]"
+        style={{
+          background: "var(--bg-card)",
+          border: "1px solid var(--border-subtle)",
+          color: "var(--text-secondary)",
+        }}
+      >
         <span>Ocean Coverage:</span>
-        <strong className={`font-mono ${hasValidOceanData ? "text-emerald-700" : "text-red-600 font-bold"}`}>
-          {coreStats.oceanPct}% {hasValidOceanData ? "Marine Water" : "Continental Land (No Data)"}
+        <strong
+          className="font-mono"
+          style={{
+            color: hasValidOceanData ? "var(--accent)" : "var(--danger)",
+          }}
+        >
+          {coreStats.oceanPct}% {hasValidOceanData ? "Marine Water" : "Land / No Data"}
         </strong>
       </div>
     </div>

@@ -95,9 +95,9 @@ export default function Explorer() {
 
   // Live sampled value at current cursor / touch coordinates from active 2D slice
   const liveSampleValue = useMemo(() => {
-    if (!sliceData || !cursorCoords) return null;
-    return sampleSliceValue(sliceData, cursorCoords.lat, cursorCoords.lon);
-  }, [sliceData, cursorCoords]);
+    if (!cursorCoords) return null;
+    return sampleSliceValue(sliceData, cursorCoords.lat, cursorCoords.lon, activeVarKey, currentDepth?.depth_m ?? 0);
+  }, [sliceData, cursorCoords, activeVarKey, currentDepth]);
 
   // Thermocline core depth dynamically calculated from physical vertical gradient
   const thermoclineInfo = useMemo(() => {

@@ -163,19 +163,19 @@ export default function GlobeViewer({
     if (!showModelSlice || !sliceData || !sliceData.values || !sliceData.grid_shape) return;
 
     try {
-      const canvas = renderSliceToCanvas(sliceData, sliceVariable, null, null, 215);
+      const canvas = renderSliceToCanvas(sliceData, sliceVariable, null, null, 215, depthMeters);
       if (!canvas) return;
 
-      const lons = sliceData.longitudes;
-      const lats = sliceData.latitudes;
-      const west = Math.min(lons[0], lons[lons.length - 1]);
-      const east = Math.max(lons[0], lons[lons.length - 1]);
-      const south = Math.min(lats[0], lats[lats.length - 1]);
-      const north = Math.max(lats[0], lats[lats.length - 1]);
+      const rect = canvas._rectangle || {
+        west: -180.0,
+        south: -90.0,
+        east: 180.0,
+        north: 90.0,
+      };
 
       const provider = new Cesium.SingleTileImageryProvider({
         url: canvas.toDataURL("image/png"),
-        rectangle: Cesium.Rectangle.fromDegrees(west, south, east, north),
+        rectangle: Cesium.Rectangle.fromDegrees(rect.west, rect.south, rect.east, rect.north),
       });
 
       const layer = viewer.imageryLayers.addImageryProvider(provider);
@@ -184,7 +184,7 @@ export default function GlobeViewer({
     } catch (e) {
       console.warn("Failed to render model slice texture:", e);
     }
-  }, [sliceData, sliceVariable, showModelSlice, cesiumReady]);
+  }, [sliceData, sliceVariable, showModelSlice, cesiumReady, depthMeters]);
 
   // 3a. Earth.nullschool-Style Ocean Current Particle Streamline Engine
   useEffect(() => {

@@ -58,12 +58,12 @@ class Settings:
         DEFAULT_DATA_DIR
     )
     
-    # Dataset paths (auto-detects global datasets with graceful regional fallback)
-    _cand_global_model = Path(LOCAL_DATA_ROOT) / "model" / "cmems_global_ocean_2026_06.nc"
+    # Dataset paths: Real high-resolution Indian Ocean CMEMS model dataset (Problem Statement #26067)
     _cand_regional_model = Path(LOCAL_DATA_ROOT) / "model" / "cmems_indian_ocean_2026_06.nc"
+    _cand_global_model = Path(LOCAL_DATA_ROOT) / "model" / "cmems_global_ocean_2026_06.nc"
     MODEL_NETCDF_PATH: str = resolve_path(
         os.getenv("CMEMS_MODEL_PATH"),
-        _cand_global_model if _cand_global_model.exists() else _cand_regional_model
+        _cand_regional_model if _cand_regional_model.exists() else _cand_global_model
     )
     
     ARGO_DIR: str = resolve_path(

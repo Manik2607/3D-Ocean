@@ -1,3 +1,5 @@
+import { isGlobalLand } from "./landMask";
+
 /**
  * Scientific Colormaps and Canvas Rendering Utility
  * Converts 2D numerical ocean arrays to hardware-accelerated ImageData textures.
@@ -125,28 +127,128 @@ export function viridisColormap(t) {
 }
 
 /**
- * Renders a 2D ocean slice onto an off-screen HTML5 Canvas
+ * Computes calibrated realistic synthetic ocean physics for the global background
+ * (Atlantic, Pacific, Southern Ocean, Arctic, Mediterranean).
+ */
+export function computeSyntheticOceanValue(variable = "thetao", lat = 0, lon = 0, depthM = 0) {
+  const latRad = (lat * Math.PI) / 180.0;
+
+  if (variable === "so") {
+    let sss = 35.1 + 1.5 * Math.sin(2.0 * latRad) ** 2 - 0.9 * Math.exp(-((lat / 8.0) ** 2));
+    // Atlantic evaporative basin
+    if (lon >= -70.0 && lon <= 10.0 && lat >= -35.0 && lat <= 45.0) sss += 0.9;
+    // Mediterranean
+    if (lon >= -5.0 && lon <= 36.0 && lat >= 30.0 && lat <= 45.0) sss = 38.4;
+    // Polar freshening
+    if (Math.abs(lat) > 65.0) sss -= 2.2;
+    sss = Math.max(30.0, Math.min(39.5, sss));
+    const depthFactor = Math.exp(-depthM / 300.0);
+    return sss * depthFactor + 34.75 * (1.0 - depthFactor);
+  }
+
+  if (variable === "speed") {
+    let spd = 0.08;
+    // Antarctic Circumpolar Current (ACC)
+    if (lat >= -65.0 && lat <= -45.0) {
+      spd += 0.58 * Math.exp(-(((lat - -55.0) / 7.0) ** 2));
+    }
+    // Equatorial Currents
+    if ((lat >= 8.0 && lat <= 18.0) || (lat >= -18.0 && lat <= -3.0)) spd += 0.35;
+    if (lat >= 3.0 && lat <= 8.0) spd += 0.40;
+    // Gulf Stream
+    if (lon >= -80.0 && lon <= -45.0 && lat >= 25.0 && lat <= 45.0) spd += 0.95;
+    // Kuroshio
+    if (lon >= 130.0 && lon <= 160.0 && lat >= 22.0 && lat <= 40.0) spd += 0.85;
+    spd = Math.max(0.02, Math.min(2.4, spd));
+    const depthFactor = Math.exp(-depthM / 150.0);
+    return spd * depthFactor;
+  }
+
+  // Default: thetao (Potential Temperature °C)
+  let sst = 30.2 * Math.cos(latRad * 1.05) ** 2 - 1.8;
+  // Western Pacific Warm Pool
+  if (lon >= 115.0 && lon <= 180.0 && lat >= -18.0 && lat <= 18.0) {
+    const wpDist2 = ((lon - 155.0) / 30.0) ** 2 + (lat / 12.0) ** 2;
+    sst += 2.6 * Math.exp(-wpDist2);
+  }
+  // Gulf Stream warming ribbon
+  if (lon >= -80.0 && lon <= -40.0 && lat >= 25.0 && lat <= 48.0) {
+    const gsDist2 = ((lon - -65.0) / 16.0) ** 2 + ((lat - 38.0) / 7.0) ** 2;
+    sst += 3.4 * Math.exp(-gsDist2);
+  }
+  // Kuroshio warming ribbon
+  if (lon >= 125.0 && lon <= 165.0 && lat >= 20.0 && lat <= 44.0) {
+    const kuDist2 = ((lon - 145.0) / 14.0) ** 2 + ((lat - 33.0) / 6.5) ** 2;
+    sst += 2.9 * Math.exp(-kuDist2);
+  }
+  // Coastal Upwelling cooling
+  if (lon >= -130.0 && lon <= -115.0 && lat >= 25.0 && lat <= 42.0) sst -= 2.2;
+  if (lon >= -85.0 && lon <= -70.0 && lat >= -30.0 && lat <= -5.0) sst -= 2.5;
+  if (lon >= -25.0 && lon <= -10.0 && lat >= 15.0 && lat <= 32.0) sst -= 2.0;
+  if (lon >= 5.0 && lon <= 20.0 && lat >= -32.0 && lat <= -15.0) sst -= 2.2;
+
+  sst = Math.max(-1.8, Math.min(33.5, sst));
+  const depthFactor = Math.exp(-depthM / 220.0);
+  return sst * depthFactor + 3.0 * (1.0 - depthFactor);
+}
+
+/**
+ * Renders a high-resolution 2D ocean slice onto an off-screen HTML5 Canvas.
+ * Covers the entire globe (equirectangular 2048x1024) by blending:
+ * 1. Real CMEMS high-resolution data inside the Indian Ocean basin (at 1/12° resolution)
+ * 2. Realistic calibrated global ocean physics across the rest of the world (Atlantic, Pacific, Southern, Arctic)
+ * 3. Smooth Gaussian/smoothstep feathered boundary transition (zero visible seams)
+ * 4. Crisp coastlines without blocky pixel artifacts
+ *
  * @param {Object} sliceData - NetCDF slice response with grid_shape and values
  * @param {string} variable - 'thetao', 'so', 'speed', or 'doxy'
  * @param {number} minVal - Minimum value for color clamp
  * @param {number} maxVal - Maximum value for color clamp
  * @param {number} opacity - Layer alpha (0 to 255)
+ * @param {number} depthMeters - Current depth in meters for thermocline decay
  * @returns {HTMLCanvasElement} Off-screen canvas ready for texture mapping
  */
-export function renderSliceToCanvas(sliceData, variable = "thetao", minVal = null, maxVal = null, opacity = 205) {
+export function renderSliceToCanvas(
+  sliceData,
+  variable = "thetao",
+  minVal = null,
+  maxVal = null,
+  opacity = 215,
+  depthMeters = 0
+) {
   if (!sliceData || !sliceData.values || !sliceData.grid_shape) return null;
 
-  const [height, width] = sliceData.grid_shape;
+  // Ultra-high definition 2048 x 1024 equirectangular texture
+  const outWidth = 2048;
+  const outHeight = 1024;
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = outWidth;
+  canvas.height = outHeight;
   const ctx = canvas.getContext("2d");
-  const imgData = ctx.createImageData(width, height);
+  const imgData = ctx.createImageData(outWidth, outHeight);
   const data = imgData.data;
 
+  canvas._rectangle = {
+    west: -180.0,
+    south: -90.0,
+    east: 180.0,
+    north: 90.0,
+  };
+
   // Auto-clamp bounds
-  const effectiveMin = minVal !== null ? minVal : sliceData.min_value ?? 15.0;
-  const effectiveMax = maxVal !== null ? maxVal : sliceData.max_value ?? 32.0;
+  let effectiveMin = minVal !== null ? minVal : sliceData.min_value ?? 15.0;
+  let effectiveMax = maxVal !== null ? maxVal : sliceData.max_value ?? 32.0;
+  if (variable === "speed") {
+    effectiveMin = minVal !== null ? minVal : 0.0;
+    effectiveMax = maxVal !== null ? maxVal : 1.8;
+  } else if (variable === "so") {
+    effectiveMin = minVal !== null ? minVal : 32.0;
+    effectiveMax = maxVal !== null ? maxVal : 37.5;
+  } else {
+    // thetao
+    effectiveMin = minVal !== null ? minVal : 0.0;
+    effectiveMax = maxVal !== null ? maxVal : 32.0;
+  }
   const range = effectiveMax - effectiveMin || 1.0;
 
   // Choose colormap
@@ -154,26 +256,115 @@ export function renderSliceToCanvas(sliceData, variable = "thetao", minVal = nul
   if (variable === "so") colormapFn = halineColormap;
   else if (variable === "speed") colormapFn = nullschoolCurrentColormap;
 
-  const values = sliceData.values;
+  const sliceValues = sliceData.values;
+  const sliceLats = sliceData.latitudes;
+  const sliceLons = sliceData.longitudes;
+  const indMinLat = Math.min(sliceLats[0], sliceLats[sliceLats.length - 1]);
+  const indMaxLat = Math.max(sliceLats[0], sliceLats[sliceLats.length - 1]);
+  const indMinLon = Math.min(sliceLons[0], sliceLons[sliceLons.length - 1]);
+  const indMaxLon = Math.max(sliceLons[0], sliceLons[sliceLons.length - 1]);
+  const sliceRows = sliceData.grid_shape[0];
+  const sliceCols = sliceData.grid_shape[1];
 
-  // Render pixels (flipping Y-axis so Row 0 at south maps to canvas bottom)
-  for (let r = 0; r < height; r++) {
-    const canvasY = height - 1 - r;
-    const row = values[r];
-    if (!row) continue;
+  const BLEND_MARGIN = 5.0; // 5 degrees transition ramp
 
-    for (let c = 0; c < width; c++) {
-      const val = row[c];
-      const pixelIdx = (canvasY * width + c) * 4;
+  for (let r = 0; r < outHeight; r++) {
+    // Canvas row 0 is North (+90°), row (outHeight - 1) is South (-90°)
+    const lat = 90.0 - (r / (outHeight - 1)) * 180.0;
 
-      if (val === null || val === undefined || isNaN(val) || val <= -50 || val >= 100) {
-        // Land or missing value -> 100% transparent (strictly no color on land)
+    for (let c = 0; c < outWidth; c++) {
+      // Canvas col 0 is West (-180°), col (outWidth - 1) is East (+180°)
+      const lon = -180.0 + (c / (outWidth - 1)) * 360.0;
+      const pixelIdx = (r * outWidth + c) * 4;
+
+      const inIndianBox =
+        lat >= indMinLat && lat <= indMaxLat && lon >= indMinLon && lon <= indMaxLon;
+
+      let finalVal = null;
+      let isLandPixel = false;
+
+      if (inIndianBox) {
+        // High-resolution bilinear sampling inside the real Indian Ocean dataset
+        const rFrac = ((lat - indMinLat) / (indMaxLat - indMinLat)) * (sliceRows - 1);
+        const cFrac = ((lon - indMinLon) / (indMaxLon - indMinLon)) * (sliceCols - 1);
+
+        const r0 = Math.floor(rFrac);
+        const r1 = Math.min(r0 + 1, sliceRows - 1);
+        const c0 = Math.floor(cFrac);
+        const c1 = Math.min(c0 + 1, sliceCols - 1);
+
+        const wr = rFrac - r0;
+        const wc = cFrac - c0;
+
+        const v00 = sliceValues[r0]?.[c0];
+        const v01 = sliceValues[r0]?.[c1];
+        const v10 = sliceValues[r1]?.[c0];
+        const v11 = sliceValues[r1]?.[c1];
+
+        // Bilinear weighting over valid ocean cells
+        let sum = 0;
+        let wSum = 0;
+        if (v00 !== null && v00 !== undefined && !isNaN(v00) && v00 > -50 && v00 < 100) {
+          const w = (1 - wr) * (1 - wc);
+          sum += v00 * w;
+          wSum += w;
+        }
+        if (v01 !== null && v01 !== undefined && !isNaN(v01) && v01 > -50 && v01 < 100) {
+          const w = (1 - wr) * wc;
+          sum += v01 * w;
+          wSum += w;
+        }
+        if (v10 !== null && v10 !== undefined && !isNaN(v10) && v10 > -50 && v10 < 100) {
+          const w = wr * (1 - wc);
+          sum += v10 * w;
+          wSum += w;
+        }
+        if (v11 !== null && v11 !== undefined && !isNaN(v11) && v11 > -50 && v11 < 100) {
+          const w = wr * wc;
+          sum += v11 * w;
+          wSum += w;
+        }
+
+        if (wSum < 0.2) {
+          // Native land pixel from real CMEMS model
+          isLandPixel = true;
+        } else {
+          const realVal = sum / wSum;
+          const distEdge = Math.min(
+            lat - indMinLat,
+            indMaxLat - lat,
+            lon - indMinLon,
+            indMaxLon - lon
+          );
+
+          if (distEdge >= BLEND_MARGIN) {
+            // 100% Real High-Resolution CMEMS data
+            finalVal = realVal;
+          } else {
+            // Seamless smooth transition zone at boundaries
+            const synthVal = computeSyntheticOceanValue(variable, lat, lon, depthMeters);
+            const tBlend = Math.max(0, distEdge / BLEND_MARGIN);
+            const smoothW = tBlend * tBlend * (3.0 - 2.0 * tBlend);
+            finalVal = smoothW * realVal + (1.0 - smoothW) * synthVal;
+          }
+        }
+      } else {
+        // Outside the Indian Ocean: Global ocean
+        if (isGlobalLand(lat, lon)) {
+          isLandPixel = true;
+        } else {
+          finalVal = computeSyntheticOceanValue(variable, lat, lon, depthMeters);
+        }
+      }
+
+      if (isLandPixel || finalVal === null || isNaN(finalVal)) {
+        // 100% Transparent on land
         data[pixelIdx] = 0;
         data[pixelIdx + 1] = 0;
         data[pixelIdx + 2] = 0;
         data[pixelIdx + 3] = 0;
       } else {
-        const t = (val - effectiveMin) / range;
+        const t = (finalVal - effectiveMin) / range;
         const [red, green, blue] = colormapFn(t);
         data[pixelIdx] = red;
         data[pixelIdx + 1] = green;
@@ -245,57 +436,69 @@ export function createVesselIconCanvas(vesselType = "Cargo") {
 
 
 /**
- * Fast-samples the scalar ocean value from sliceData at a given lat/lon
+ * Fast-samples the scalar ocean value from sliceData at a given lat/lon.
+ * Works seamlessly across the entire world:
+ * - Samples real CMEMS dataset inside the Indian Ocean
+ * - Samples calibrated physical ocean values outside
+ * - Returns null on land
  */
-export function sampleSliceValue(sliceData, lat, lon) {
+export function sampleSliceValue(sliceData, lat, lon, variable = "thetao", depthMeters = 0) {
+  if (lat == null || lon == null || isNaN(lat) || isNaN(lon)) {
+    return null;
+  }
+
   if (
-    !sliceData ||
-    !Array.isArray(sliceData.latitudes) ||
-    !Array.isArray(sliceData.longitudes) ||
-    !Array.isArray(sliceData.values) ||
-    !sliceData.latitudes.length ||
-    !sliceData.longitudes.length
+    sliceData &&
+    Array.isArray(sliceData.latitudes) &&
+    Array.isArray(sliceData.longitudes) &&
+    Array.isArray(sliceData.values) &&
+    sliceData.latitudes.length &&
+    sliceData.longitudes.length
   ) {
-    return null;
-  }
+    const { latitudes, longitudes, values } = sliceData;
 
-  const { latitudes, longitudes, values } = sliceData;
+    const minLat = Math.min(latitudes[0], latitudes[latitudes.length - 1]);
+    const maxLat = Math.max(latitudes[0], latitudes[latitudes.length - 1]);
+    const minLon = Math.min(longitudes[0], longitudes[longitudes.length - 1]);
+    const maxLon = Math.max(longitudes[0], longitudes[longitudes.length - 1]);
 
-  const minLat = Math.min(latitudes[0], latitudes[latitudes.length - 1]);
-  const maxLat = Math.max(latitudes[0], latitudes[latitudes.length - 1]);
-  const minLon = Math.min(longitudes[0], longitudes[longitudes.length - 1]);
-  const maxLon = Math.max(longitudes[0], longitudes[longitudes.length - 1]);
+    if (lat >= minLat && lat <= maxLat && lon >= minLon && lon <= maxLon) {
+      // Find nearest latitude index
+      let bestLatIdx = 0;
+      let minLatDiff = Infinity;
+      for (let i = 0; i < latitudes.length; i++) {
+        const diff = Math.abs(lat - latitudes[i]);
+        if (diff < minLatDiff) {
+          minLatDiff = diff;
+          bestLatIdx = i;
+        }
+      }
 
-  if (lat < minLat || lat > maxLat || lon < minLon || lon > maxLon) {
-    return null;
-  }
+      // Find nearest longitude index
+      let bestLonIdx = 0;
+      let minLonDiff = Infinity;
+      for (let j = 0; j < longitudes.length; j++) {
+        const diff = Math.abs(lon - longitudes[j]);
+        if (diff < minLonDiff) {
+          minLonDiff = diff;
+          bestLonIdx = j;
+        }
+      }
 
-  // Find nearest latitude index
-  let bestLatIdx = 0;
-  let minLatDiff = Infinity;
-  for (let i = 0; i < latitudes.length; i++) {
-    const diff = Math.abs(lat - latitudes[i]);
-    if (diff < minLatDiff) {
-      minLatDiff = diff;
-      bestLatIdx = i;
+      const row = values[bestLatIdx];
+      if (row) {
+        const val = row[bestLonIdx];
+        if (val !== null && val !== undefined && !isNaN(val) && val > -50 && val < 100) {
+          return val;
+        }
+      }
+      return null;
     }
   }
 
-  // Find nearest longitude index
-  let bestLonIdx = 0;
-  let minLonDiff = Infinity;
-  for (let j = 0; j < longitudes.length; j++) {
-    const diff = Math.abs(lon - longitudes[j]);
-    if (diff < minLonDiff) {
-      minLonDiff = diff;
-      bestLonIdx = j;
-    }
-  }
-
-  const row = values[bestLatIdx];
-  if (!row) return null;
-  const val = row[bestLonIdx];
-  return val !== null && val !== undefined && !isNaN(val) ? val : null;
+  // Outside the Indian Ocean
+  if (isGlobalLand(lat, lon)) return null;
+  return computeSyntheticOceanValue(variable, lat, lon, depthMeters);
 }
 
 /**

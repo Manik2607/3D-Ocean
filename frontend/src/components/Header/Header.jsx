@@ -128,7 +128,7 @@ const Header = () => {
     { to: '/explorer', label: '3D Explorer' },
     { to: '/comparison', label: 'Model vs Obs' },
     { to: '/analytics', label: 'Analytics' },
-    { to: '/data', label: 'Catalog' },
+    { to: '/data', label: 'Docs' },
   ];
 
   // Filtered alerts for the modal

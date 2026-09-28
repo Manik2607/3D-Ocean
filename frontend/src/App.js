@@ -6,7 +6,7 @@ import ModelObservation from "./components/ModelObservation/ModelObservation";
 import Analytics from "./components/Analytics/Analytics";
 import DataCatalog from "./components/DataCatalog/DataCatalog";
 import Chatbot from "./components/Chatbot/Chatbot";
-
+  
 function App() {
   return (
     <Router>
@@ -17,6 +17,7 @@ function App() {
         <Route path="/comparison" element={<ModelObservation />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/data" element={<DataCatalog />} />
+        <Route path="/docs" element={<DataCatalog />} />
         {/* Redirect removed pages to dashboard */}
         <Route path="/alerts" element={<Navigate to="/" replace />} />
         <Route path="/about" element={<Navigate to="/" replace />} />

@@ -1,22 +1,15 @@
 import React, { useState, useMemo } from "react";
 import Header from "../Header/Header";
-import { Link } from "react-router-dom";
 import {
   FaChartLine,
   FaWater,
-  FaSatelliteDish,
   FaDownload,
   FaCheckCircle,
   FaPrint,
   FaTimes,
-  FaCompass,
-  FaThermometerHalf,
-  FaFileAlt,
   FaInfoCircle,
   FaCogs,
   FaSearch,
-  FaFlask,
-  FaArrowRight,
 } from "react-icons/fa";
 
 // =============================================================================
@@ -430,6 +423,15 @@ const Analytics = () => {
                   </button>
                 ))}
               </div>
+
+              <button
+                onClick={handleExportClimatology}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold transition-colors"
+                title="Download time-series data as CSV"
+              >
+                <FaDownload className="text-[10px]" />
+                Export CSV
+              </button>
             </div>
           </div>
 

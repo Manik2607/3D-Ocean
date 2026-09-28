@@ -25,6 +25,7 @@ from .routers import (
     analytics,
     vessels,
     data,
+    chat,
 )
 from .services.model_service import get_model_service
 from .services.argo_service import get_argo_service
@@ -134,6 +135,7 @@ app.include_router(observations.router, prefix=API_PREFIX)
 app.include_router(comparison.router, prefix=API_PREFIX)
 app.include_router(analytics.router, prefix=API_PREFIX)
 app.include_router(vessels.router, prefix=API_PREFIX)
+app.include_router(chat.router, prefix=API_PREFIX)
 
 # Legacy /data router for backwards compatibility
 app.include_router(data.router)

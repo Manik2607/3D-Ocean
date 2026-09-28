@@ -5,6 +5,7 @@ import Explorer from "./components/Explorer/Explorer";
 import ModelObservation from "./components/ModelObservation/ModelObservation";
 import Analytics from "./components/Analytics/Analytics";
 import DataCatalog from "./components/DataCatalog/DataCatalog";
+import Chatbot from "./components/Chatbot/Chatbot";
 
 function App() {
   return (
@@ -27,6 +28,8 @@ function App() {
         <Route path="/reports" element={<Analytics />} />
         <Route path="/assets" element={<DataCatalog />} />
       </Routes>
+      {/* Floating OceanAI Copilot with full app & route context */}
+      <Chatbot />
     </Router>
   );
 }

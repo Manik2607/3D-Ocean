@@ -132,6 +132,14 @@ class Settings:
         "across the Indian Ocean basin (SIH Problem Statement 26067)."
     )
 
+    # Gemini Chatbot Integration
+    GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
+    GEMINI_API_URL: str = os.getenv(
+        "GEMINI_API_URL",
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+    )
+    GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+
     def __init__(self):
         """Validate configuration on initialization."""
         self._validate_paths()

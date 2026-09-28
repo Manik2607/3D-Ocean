@@ -187,6 +187,17 @@ def run_tests():
         lambda d: len(d["time_axis"]) == 23 and len(d["depth_axis"]) == 36
     )
 
+    # 21. OceanAI Chatbot (Gemini Flash)
+    check(
+        "OceanAI Chatbot Copilot",
+        client.post(
+            "/api/v1/chat",
+            json={"message": "What is the spatial coverage of this platform?", "page_context": "/explorer"},
+        ),
+        200,
+        lambda d: len(d["reply"]) > 0 and d["status"] == "success"
+    )
+
     print("\n=======================================================")
     print(f"TEST SUMMARY: {passed} PASSED, {failed} FAILED")
     print("=======================================================")

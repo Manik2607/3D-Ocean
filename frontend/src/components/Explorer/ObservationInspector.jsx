@@ -43,6 +43,12 @@ export default function ObservationInspector({
   const isArgo = platform?.type === "argo";
   const isGlider = platform?.type === "glider";
   const isVessel = platform?.type === "vessel";
+  const isVolcano = platform?.type === "volcano";
+  const isSeismic = platform?.type === "seismic";
+  const isFaultLine = platform?.type === "fault_line";
+  const isEEZ = platform?.type === "eez";
+  const isPlate = platform?.type === "plate";
+  const isGeodynamic = isVolcano || isSeismic || isFaultLine || isEEZ || isPlate;
 
   const platformData = useMemo(() => {
     if (platform?.data) return { ...platform, ...platform.data };
@@ -54,18 +60,48 @@ export default function ObservationInspector({
     ? platformData.wmo_id || platformData.platform_id || platform?.platform_id
     : isGlider
     ? platformData.glider_id || platformData.wmo || platformData.platform_id || platform?.platform_id
+    : isVolcano
+    ? platformData.id || "VOLCANO"
+    : isSeismic
+    ? platformData.id || "SEISMIC"
+    : isFaultLine
+    ? platformData.id || "FAULT"
+    : isEEZ
+    ? platformData.id || "EEZ"
+    : isPlate
+    ? platformData.platform_id || "PLATE"
     : platformData.mmsi || platformData.platform_id;
 
   const platformTitle = isArgo
     ? `Argo Float #${platformId || ""}`
     : isGlider
     ? `Glider #${platformId || ""}`
+    : isVolcano
+    ? `🌋 ${platformData.name || "Volcano"}`
+    : isSeismic
+    ? `⚡ ${platformData.name || "Seismic Event"}`
+    : isFaultLine
+    ? `🌊 ${platformData.name || "Fault Line"}`
+    : isEEZ
+    ? `🇮🇳 ${platformData.name || "India EEZ Sector"}`
+    : isPlate
+    ? `🌍 ${platformData.name || "Tectonic Plate"}`
     : platformData.name || `Vessel #${platformId || ""}`;
 
   const platformSub = isArgo
     ? `Apex Profiler • WMO INCOIS • ${platformData.institution || "IN"}`
     : isGlider
     ? `${platformData.mission_name || "Autonomous Mission"} • Slocum Glider`
+    : isVolcano
+    ? `${platformData.type || "Submarine Volcano"} • Seafloor: ${platformData.seafloor_depth_m || 2000}m • ${platformData.status || "Active"}`
+    : isSeismic
+    ? `Richter M ${platformData.magnitude || "5.0"} • Depth: ${platformData.depth_km || 10} km • ${platformData.fault_line || "Ocean Ridge"}`
+    : isFaultLine
+    ? `${platformData.type || "Spreading Ridge"} • Length: ${platformData.length_km || 2000} km • Depth: ${platformData.average_depth_m || 3000}m`
+    : isEEZ
+    ? `${platformData.maritime_limit || "200 Nautical Miles"} • Area: ${platformData.area_str || "Sovereign Zone"} • UNCLOS Part V`
+    : isPlate
+    ? `Major Lithospheric Tectonic Plate • Global Boundary Network`
     : `${platformData.type || "Commercial Vessel"} • MMSI ${platformData.mmsi || platformId} • Flag [${platformData.flag || "INT"}]`;
 
   const coords = useMemo(() => {
@@ -96,8 +132,13 @@ export default function ObservationInspector({
         return { lat: Number(lat), lon: Number(lon) };
       }
     }
+    if (isGeodynamic) {
+      const lat = platformData.lat ?? platform?.lat ?? 12.0;
+      const lon = platformData.lon ?? platform?.lon ?? 80.0;
+      return { lat: Number(lat), lon: Number(lon) };
+    }
     return { lat: 15.0, lon: 85.0 };
-  }, [isArgo, isGlider, isVessel, platformData]);
+  }, [isArgo, isGlider, isVessel, isGeodynamic, platform, platformData]);
 
   // Available variables based on sensor suite
   const hasDoxy = isGlider || Boolean(platformData.has_bgc);
@@ -130,8 +171,8 @@ export default function ObservationInspector({
 
           const latestProfileFile = sortedTrack.length > 0 ? sortedTrack[0].profile_file : null;
           setSelectedCycleId(latestProfileFile || "dive_latest");
-        } else if (isVessel) {
-          // Live vessel has immediate real-time kinematics
+        } else if (isVessel || isGeodynamic) {
+          // Live vessel or geodynamic features fetch colocated water column profile
           setIsLoading(false);
           const modelRes = await getPointProfile(coords.lat, coords.lon, timeIndex);
           if (isMounted && modelRes?.profile) {
@@ -142,7 +183,7 @@ export default function ObservationInspector({
       } catch (err) {
         console.warn("Failed to fetch platform trajectory:", err);
       } finally {
-        if (isMounted && !isVessel) setIsLoading(false);
+        if (isMounted && !isVessel && !isGeodynamic) setIsLoading(false);
       }
     }
 
@@ -155,7 +196,7 @@ export default function ObservationInspector({
     return () => {
       isMounted = false;
     };
-  }, [platformId, isArgo, isGlider, isVessel, coords.lat, coords.lon, timeIndex]);
+  }, [platformId, isArgo, isGlider, isVessel, isGeodynamic, coords.lat, coords.lon, timeIndex]);
 
   // 2. Fetch specific profile soundings & colocated model profile
   const fetchSounding = useCallback(async () => {
@@ -656,6 +697,51 @@ export default function ObservationInspector({
             </span>
           </>
         )}
+        {isVolcano && (
+          <>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-red-600 font-semibold flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping inline-block" />
+              Vent: <strong className="font-mono">{platformData.vent_temperature_c || 450}°C</strong>
+            </span>
+          </>
+        )}
+        {isSeismic && (
+          <>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-rose-600 font-semibold">
+              Mag: <strong className="font-mono">M {platformData.magnitude}</strong>
+            </span>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-amber-700 font-semibold">
+              Focal: <strong className="font-mono">{platformData.depth_km} km</strong>
+            </span>
+          </>
+        )}
+        {isFaultLine && (
+          <>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-cyan-700 font-semibold">
+              Length: <strong className="font-mono">{platformData.length_km} km</strong>
+            </span>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-indigo-700 font-semibold">
+              Depth: <strong className="font-mono">{platformData.average_depth_m}m</strong>
+            </span>
+          </>
+        )}
+        {isEEZ && (
+          <>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-sky-700 font-semibold">
+              Area: <strong className="font-mono">{platformData.area_str}</strong>
+            </span>
+            <span className="text-gray-300">|</span>
+            <span className="text-[11px] text-emerald-700 font-semibold">
+              Limit: <strong className="font-mono">200 NM</strong>
+            </span>
+          </>
+        )}
       </div>
 
       {/* ── Primary Navigation Tabs ── */}
@@ -666,7 +752,7 @@ export default function ObservationInspector({
           onClick={() => setActiveTab("profiles")}
         >
           <FaChartLine className="text-xs" />
-          <span>Vertical Profile</span>
+          <span>{isGeodynamic ? "Geodynamics & Sounding" : "Vertical Profile"}</span>
         </button>
 
         <button
@@ -684,7 +770,7 @@ export default function ObservationInspector({
           onClick={() => setActiveTab("trajectory")}
         >
           <FaHistory className="text-xs" />
-          <span>Trajectory</span>
+          <span>{isGeodynamic ? "Coordinates Log" : "Trajectory"}</span>
         </button>
 
         <button
@@ -708,6 +794,163 @@ export default function ObservationInspector({
           </div>
         ) : activeTab === "profiles" || activeTab === "comparison" ? (
           <div className="flex flex-col gap-3">
+            {/* Volcanic Hotspot & Geothermal Vent Card */}
+            {isVolcano && (
+              <div className="p-3.5 bg-gradient-to-br from-red-950/20 via-orange-950/10 to-slate-900/10 rounded-lg border border-red-500/30 text-xs space-y-2.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600 font-medium">Activity Status:</span>
+                  <span className="font-semibold text-red-700 bg-red-50 dark:bg-red-950/40 px-2 py-0.5 rounded text-[11px] flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping" />
+                    {platformData.status || "Active Hotspot"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100 dark:border-gray-800">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Seafloor Depth:</span>
+                    <strong className="font-mono text-gray-800">{platformData.seafloor_depth_m || 2000} m</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Summit Elevation:</span>
+                    <strong className="font-mono text-gray-800">{platformData.elevation_m || 0} m</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Vent / Core Temp:</span>
+                    <strong className="font-mono text-red-600 font-bold">{platformData.vent_temperature_c || 450}°C</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Last Eruption:</span>
+                    <strong className="font-mono text-amber-700">{platformData.last_erupted || "Ongoing"}</strong>
+                  </div>
+                </div>
+                <div className="pt-1 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-600 space-y-1">
+                  <div><strong>Tectonic Setting:</strong> {platformData.tectonic_setting}</div>
+                  <div><strong>Magma Composition:</strong> {platformData.composition}</div>
+                  <div><strong>Monitored By:</strong> {platformData.monitored_by}</div>
+                  <p className="text-[11px] text-gray-500 italic mt-1 leading-relaxed">{platformData.description}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Oceanic Seismic Event Card */}
+            {isSeismic && (
+              <div className="p-3.5 bg-gradient-to-br from-rose-950/20 via-pink-950/10 to-slate-900/10 rounded-lg border border-rose-500/30 text-xs space-y-2.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600 font-medium">Magnitude & Scale:</span>
+                  <span className="font-bold text-rose-700 bg-rose-50 dark:bg-rose-950/40 px-2 py-0.5 rounded text-[11px] font-mono">
+                    Richter M {platformData.magnitude} • {platformData.intensity}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100 dark:border-gray-800">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Focal Depth:</span>
+                    <strong className="font-mono text-rose-600 font-bold">{platformData.depth_km} km (Sub-seabed)</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Tsunami Risk:</span>
+                    <strong className={`font-mono text-[11px] ${platformData.tsunami_potential?.includes("Warning") || platformData.tsunami_potential?.includes("Watch") ? "text-red-600 font-bold" : "text-emerald-700"}`}>
+                      {platformData.tsunami_potential || "None"}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Fault Association:</span>
+                    <strong className="font-mono text-gray-800 text-[11px]">{platformData.fault_line}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Origin Time:</span>
+                    <span className="font-mono text-[10px] text-gray-600">{platformData.timestamp}</span>
+                  </div>
+                </div>
+                <div className="pt-1 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-600 space-y-1">
+                  <div><strong>Slip Mechanism:</strong> {platformData.mechanism}</div>
+                  <div><strong>Seismic Reporting Agency:</strong> {platformData.reported_by}</div>
+                  <p className="text-[11px] text-gray-500 italic mt-1 leading-relaxed">{platformData.description}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Tectonic Fault Line & Mid-Ocean Ridge Card */}
+            {isFaultLine && (
+              <div className="p-3.5 bg-gradient-to-br from-cyan-950/20 via-blue-950/10 to-slate-900/10 rounded-lg border border-cyan-500/30 text-xs space-y-2.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600 font-medium">Tectonic Boundary:</span>
+                  <span className="font-semibold text-cyan-800 bg-cyan-50 dark:bg-cyan-950/40 px-2 py-0.5 rounded text-[11px]">
+                    {platformData.type || "Spreading Ridge"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100 dark:border-gray-800">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Axis Length:</span>
+                    <strong className="font-mono text-cyan-700">{platformData.length_km} km</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Average Depth:</span>
+                    <strong className="font-mono text-gray-800">{platformData.average_depth_m} m</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Plate Motion:</span>
+                    <strong className="font-mono text-indigo-700 text-[11px]">{platformData.motion_type}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Plates Involved:</span>
+                    <span className="font-mono text-gray-800 text-[10px]">{platformData.plate_boundary}</span>
+                  </div>
+                </div>
+                <div className="pt-1 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-600">
+                  <p className="text-[11px] text-gray-500 italic mt-1 leading-relaxed">{platformData.description}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Major Tectonic Plate Card */}
+            {isPlate && (
+              <div className="p-3.5 bg-gradient-to-br from-amber-950/20 via-sky-950/10 to-slate-900/10 rounded-lg border border-amber-500/30 text-xs space-y-2.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600 font-medium">Lithospheric Domain:</span>
+                  <span className="font-semibold text-amber-700 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded text-[11px]">
+                    Major Tectonic Plate
+                  </span>
+                </div>
+                <div className="pt-1 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-600 space-y-1">
+                  <p className="text-[11px] text-gray-500 leading-relaxed">
+                    Part of Earth's global network of rigid lithospheric plates continually moving over the asthenosphere, driving seafloor spreading, continental drift, subduction trenches, and seismic orogeny.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* India EEZ Sector Card */}
+            {isEEZ && (
+              <div className="p-3.5 bg-gradient-to-br from-sky-950/20 via-blue-950/10 to-slate-900/10 rounded-lg border border-sky-500/30 text-xs space-y-2.5">
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-600 font-medium">Maritime Sovereign Zone:</span>
+                  <span className="font-bold text-sky-800 bg-sky-50 dark:bg-sky-950/40 px-2 py-0.5 rounded text-[11px]">
+                    🇮🇳 UNCLOS Part V (200 NM)
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1 border-t border-gray-100 dark:border-gray-800">
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Sector Area:</span>
+                    <strong className="font-mono text-sky-700 font-bold">{platformData.area_str}</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Coastline Length:</span>
+                    <strong className="font-mono text-gray-800">{platformData.coastline_km} km</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Adjoining Nations:</span>
+                    <span className="font-mono text-gray-800 text-[10px]">{platformData.adjoining_nations}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Jurisdiction:</span>
+                    <span className="font-mono text-gray-800 text-[10px]">{platformData.monitoring_authority}</span>
+                  </div>
+                </div>
+                <div className="pt-1 border-t border-gray-100 dark:border-gray-800 text-[11px] text-gray-600 space-y-1">
+                  <div><strong>Key Marine Resources:</strong> {platformData.key_resources}</div>
+                  <div><strong>Coasts & Islands:</strong> {platformData.border_states}</div>
+                </div>
+              </div>
+            )}
             {/* Live Maritime AIS Telemetry Card for Vessels */}
             {isVessel && (
               <div className="p-3 bg-gradient-to-br from-cyan-900/10 via-slate-900/5 to-transparent rounded-lg border border-cyan-500/30 text-xs space-y-2">

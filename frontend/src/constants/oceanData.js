@@ -127,6 +127,30 @@ export const CAMERA_PRESETS = [
     center: { lon: 52.0, lat: 6.0 },
     height: 2200000,
   },
+  {
+    id: "india_eez",
+    name: "India EEZ",
+    subtext: "Sovereign Maritime Zone (2.37M km²)",
+    bbox: [65.0, 5.0, 96.0, 24.0],
+    center: { lon: 79.0, lat: 14.0 },
+    height: 3400000,
+  },
+  {
+    id: "volcanic_arc",
+    name: "Volcanic Hotspots",
+    subtext: "Barren Island & Indian Ocean Plumes",
+    bbox: [90.0, 9.5, 96.5, 15.5],
+    center: { lon: 93.8, lat: 12.8 },
+    height: 1200000,
+  },
+  {
+    id: "carlsberg_ridge",
+    name: "Seismic Ridges",
+    subtext: "Carlsberg Ridge Spreading Center & Faults",
+    bbox: [50.0, -2.0, 72.0, 15.0],
+    center: { lon: 61.0, lat: 6.5 },
+    height: 2500000,
+  },
 ];
 
 // Exact 36 CMEMS depth levels (in meters)

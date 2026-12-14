@@ -53,9 +53,12 @@ This platform is built for Smart India Hackathon (SIH 2026) — Problem Statemen
    - Built with CesiumJS and Three.js 3D globe.
    - Interactive 3D bathymetry relief and underwater camera perspectives.
    - **Depth Slicer**: Smooth slider traversing 36 depth levels down to 2000m to view subsurface temperatures, salinity, and deep currents.
-   - **Layer Toggles**: Switch between Temperature (thetao), Salinity (so), Ocean Currents (vector velocity arrows), Argo float markers, and Glider trajectories.
+   - **Layer Toggles**: Switch between Temperature (thetao), Salinity (so), Ocean Currents (vector velocity arrows), Argo float markers, Glider trajectories, Live AIS Vessels, India's EEZ boundaries, Volcanic Hotspots, and Oceanic Seismic Activity.
+   - **India Exclusive Economic Zone (EEZ)**: Visualizes India's 200-nautical-mile sovereign maritime boundaries across the Mainland (1.64M km²), Andaman & Nicobar (0.60M km²), and Lakshadweep (0.40M km²) sectors (~2.37M km² total) compliant with UNCLOS Part V.
+   - **Volcanic Hotspots & Hydrothermal Vents**: Animated pulsing thermal hotspots including Barren Island (India's only active volcano in the Andaman Sea), Narcondam dormant stratovolcano, Réunion mantle plume, and Kairei & Edmond deep-sea black smoker hydrothermal fields along the Central Indian Ridge.
+   - **Oceanic Fault Lines & Seismic Activity**: Dynamic glowing plate boundary lines tracing the Carlsberg Ridge, Central Indian Ridge (CIR), Southwest/Southeast Indian Ridges, and Sunda/Java subduction megathrust trench, with real-time submarine earthquake epicenters, focal depths, and shockwave propagation.
    - **Interactive Soundings**: Click anywhere on the ocean surface to trigger a vertical CTD depth profile chart for that coordinate.
-   - **Float & Glider Popups**: Click any yellow float dot or cyan glider path to view float ID, cycle number, and vertical temperature/salinity profiles.
+   - **Platform & Feature Popups**: Click any Argo float, glider, vessel, volcano, earthquake epicenter, or EEZ boundary to inspect real-time metrics, UNCLOS data, and water column soundings.
 
 3. **Model vs Observation Validation (/comparison or [NAV:/comparison|Model vs Obs])**:
    - Spatiotemporally colocates numerical model grid outputs with physical Argo float and Glider soundings within tight spatial/temporal tolerances.

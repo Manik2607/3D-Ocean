@@ -16,6 +16,12 @@ import {
   getLiveVessels,
   getPointProfile,
 } from "../../services/oceanApi";
+import {
+  INDIA_EEZ_SECTORS,
+  VOLCANIC_HOTSPOTS,
+  OCEANIC_FAULT_LINES,
+  OCEANIC_SEISMIC_EVENTS,
+} from "../../constants/marineGeoData";
 import { sampleSliceValue } from "../../utils/colormaps";
 import VolumetricCoreViewer from "./VolumetricCoreViewer";
 import ObservationInspector from "./ObservationInspector";
@@ -80,6 +86,9 @@ export default function Explorer() {
     gliders: true,
     liveVessels: true,
     geographicLabels: true,
+    indiaEEZ: true,
+    volcanoes: true,
+    seismic: true,
   });
 
   // Earth.nullschool Streamline Controls State
@@ -679,6 +688,58 @@ export default function Explorer() {
                     onChange={() => toggleLayer("geographicLabels")}
                   />
                 </label>
+
+                <div className="pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-gray-400 border-t border-gray-100 dark:border-gray-800">
+                  Geodynamics & Maritime
+                </div>
+
+                <label className="layer-toggle-row">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium flex items-center gap-1">
+                      <span>🇮🇳</span> India EEZ
+                    </span>
+                    <span className="px-1 py-0.5 text-[9px] rounded font-mono font-semibold" style={{background: 'rgba(2,132,199,0.18)', color: '#0284c7'}}>
+                      {INDIA_EEZ_SECTORS.length} zones
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={layers.indiaEEZ}
+                    onChange={() => toggleLayer("indiaEEZ")}
+                  />
+                </label>
+
+                <label className="layer-toggle-row">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium flex items-center gap-1">
+                      <span>🌋</span> Volcanoes
+                    </span>
+                    <span className="px-1 py-0.5 text-[9px] rounded font-mono font-semibold" style={{background: 'rgba(239,68,68,0.18)', color: '#ef4444'}}>
+                      {VOLCANIC_HOTSPOTS.length} spots
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={layers.volcanoes}
+                    onChange={() => toggleLayer("volcanoes")}
+                  />
+                </label>
+
+                <label className="layer-toggle-row">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-medium flex items-center gap-1">
+                      <span>⚡</span> Tectonic Plates & Seismic
+                    </span>
+                    <span className="px-1 py-0.5 text-[9px] rounded font-mono font-semibold" style={{background: 'rgba(14,165,233,0.18)', color: '#38bdf8'}}>
+                      {OCEANIC_SEISMIC_EVENTS.length} eq · {OCEANIC_FAULT_LINES.length} boundaries
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={layers.seismic}
+                    onChange={() => toggleLayer("seismic")}
+                  />
+                </label>
               </div>
             </div>
           </aside>
@@ -709,6 +770,9 @@ export default function Explorer() {
             showGliders={layers.gliders}
             vessels={vesselsData}
             showLiveVessels={layers.liveVessels}
+            showIndiaEEZ={layers.indiaEEZ}
+            showVolcanoes={layers.volcanoes}
+            showSeismic={layers.seismic}
             clickedPoint={clickedPoint}
             probeMode={probeMode}
             selectionRadiusKm={selectionRadiusKm}

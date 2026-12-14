@@ -10,6 +10,16 @@ import {
   createVesselIconCanvas,
 } from "../../utils/colormaps";
 import { NullschoolParticleEngine } from "../../utils/nullschoolEngine";
+import {
+  INDIA_EEZ_SECTORS,
+  INDIA_EEZ_TREATY_LINES,
+  INDIA_EEZ_WAYPOINTS,
+  VOLCANIC_HOTSPOTS,
+  OCEANIC_FAULT_LINES,
+  OCEANIC_SEISMIC_EVENTS,
+  TECTONIC_PLATE_LABELS,
+  TECTONIC_PLATE_HIGHLIGHTS,
+} from "../../constants/marineGeoData";
 
 const CESIUM_ION_TOKEN =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJub25jZSI6IkNHamxQZS1JZGF2TWoxTEMiLCJqdGkiOiJiOTgyYTdiMy05ODk2LTRiOTAtYjRjMi1mZTVkMjY1M2JjOWQiLCJpZCI6NDgwMDc4LCJpc3MiOiJodHRwczovL2FwaS5jZXNpdW0uY29tIiwiYXVkIjoidW5kZWZpbmVkX2RlZmF1bHQiLCJpYXQiOjE3ODg0NTE0NzN9.oRVqs_bx2Vuhbr5YyK1rL0_9mZLuPVJQx-j99kQYoAk";
@@ -75,6 +85,9 @@ export default function GlobeViewer({
   showGliders = true,
   vessels = [],
   showLiveVessels = true,
+  showIndiaEEZ = true,
+  showVolcanoes = true,
+  showSeismic = true,
   clickedPoint = null,
   probeMode = "point",
   selectionRadiusKm = 100,
@@ -96,6 +109,10 @@ export default function GlobeViewer({
   const vesselCollectionRef = useRef(null);
   const probeMarkerRef = useRef(null);
   const labelsCollectionRef = useRef(null);
+  const eezEntitiesRef = useRef([]);
+  const volcanoEntitiesRef = useRef([]);
+  const faultLineEntitiesRef = useRef([]);
+  const seismicEntitiesRef = useRef([]);
 
   // Callbacks in refs
   const onCameraChangeRef = useRef(onCameraChange);
@@ -604,6 +621,681 @@ export default function GlobeViewer({
     }
   }, [showLabels, cesiumReady]);
 
+  // 6c. India's Exclusive Economic Zone (EEZ) — High-Precision 200 NM Outer Boundaries & UNCLOS Shading
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !window.Cesium || !cesiumReady) return;
+    const Cesium = window.Cesium;
+
+    // Clean up previous EEZ entities
+    eezEntitiesRef.current.forEach((e) => {
+      try {
+        if (!viewer.isDestroyed()) viewer.entities.remove(e);
+      } catch (err) {}
+    });
+    eezEntitiesRef.current = [];
+
+    if (!showIndiaEEZ) return;
+
+    try {
+      // 1. Render EEZ Sectors (Soft Translucent Ocean Fill + Glowing 200 NM Outer Boundary)
+      INDIA_EEZ_SECTORS.forEach((sector) => {
+        const sectorPayload = {
+          type: "eez",
+          platform_id: sector.id,
+          name: sector.name,
+          data: sector,
+          lat: sector.center.lat,
+          lon: sector.center.lon,
+        };
+
+        // 1a. Draped Ocean Water Shading (Ultra-subtle, non-occluding maritime tint)
+        if (sector.polygonCoords && sector.polygonCoords.length > 2) {
+          const polyFlatCoords = sector.polygonCoords.flat();
+          const poly = viewer.entities.add({
+            polygon: {
+              hierarchy: Cesium.Cartesian3.fromDegreesArray(polyFlatCoords),
+              material: Cesium.Color.fromCssColorString(sector.color).withAlpha(0.08),
+              outline: false,
+            },
+          });
+          poly._customData = sectorPayload;
+          eezEntitiesRef.current.push(poly);
+        }
+
+        // 1b. Glowing 200 NM Outer Maritime Limit (Strictly offshore — NEVER cuts into mainland beaches)
+        if (sector.outerBoundary && sector.outerBoundary.length > 1) {
+          const outerFlatCoords = sector.outerBoundary.flat();
+          const border = viewer.entities.add({
+            polyline: {
+              positions: Cesium.Cartesian3.fromDegreesArray(outerFlatCoords),
+              width: 3.2,
+              material: new Cesium.PolylineGlowMaterialProperty({
+                glowPower: 0.35,
+                taperPower: 0.9,
+                color: Cesium.Color.fromCssColorString(sector.glowColor || "#00f0ff"),
+              }),
+            },
+          });
+          border._customData = sectorPayload;
+          eezEntitiesRef.current.push(border);
+        }
+
+        // 1c. Open-Water Centroid Badge & Status Pin
+        const label = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(sector.labelPos.lon, sector.labelPos.lat, 6000),
+          label: {
+            text: `🇮🇳 ${sector.shortName}\n${sector.area_str} • 200 NM Outer Limit`,
+            font: "bold 12px 'Outfit', 'Segoe UI', -apple-system, sans-serif",
+            fillColor: Cesium.Color.fromCssColorString("#f0fdf4"),
+            outlineColor: Cesium.Color.fromCssColorString("#023e8a"),
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromCssColorString("#022c44").withAlpha(0.88),
+            backgroundPadding: new Cesium.Cartesian2(12, 6),
+            pixelOffset: new Cesium.Cartesian2(0, -30),
+            scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 2.5e7, 0.4),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 28000000),
+          },
+          point: {
+            pixelSize: 8,
+            color: Cesium.Color.fromCssColorString("#00f0ff"),
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2,
+          },
+        });
+        label._customData = sectorPayload;
+        eezEntitiesRef.current.push(label);
+      });
+
+      // 2. Render Bilateral Treaty Lines (e.g. Indo-Sri Lanka Historic Waters Line)
+      if (INDIA_EEZ_TREATY_LINES && INDIA_EEZ_TREATY_LINES.length) {
+        INDIA_EEZ_TREATY_LINES.forEach((treaty) => {
+          const flatCoords = treaty.coordinates.flat();
+          const treatyPayload = {
+            type: "eez",
+            platform_id: treaty.id,
+            name: treaty.name,
+            data: treaty,
+            lat: treaty.coordinates[Math.floor(treaty.coordinates.length / 2)][1],
+            lon: treaty.coordinates[Math.floor(treaty.coordinates.length / 2)][0],
+          };
+
+          const treatyLine = viewer.entities.add({
+            polyline: {
+              positions: Cesium.Cartesian3.fromDegreesArray(flatCoords),
+              width: treaty.width || 2.5,
+              material: new Cesium.PolylineGlowMaterialProperty({
+                glowPower: treaty.glowPower || 0.35,
+                color: Cesium.Color.fromCssColorString(treaty.color || "#fbbf24"),
+              }),
+            },
+          });
+          treatyLine._customData = treatyPayload;
+          eezEntitiesRef.current.push(treatyLine);
+
+          // Treaty Midpoint Label
+          const midPt = treaty.coordinates[Math.floor(treaty.coordinates.length / 2)];
+          const treatyLabel = viewer.entities.add({
+            position: Cesium.Cartesian3.fromDegrees(midPt[0], midPt[1], 4000),
+            label: {
+              text: `⚓ ${treaty.shortName}`,
+              font: "bold 10px monospace",
+              fillColor: Cesium.Color.fromCssColorString("#fef08a"),
+              outlineColor: Cesium.Color.fromCssColorString("#78350f"),
+              outlineWidth: 2,
+              style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+              showBackground: true,
+              backgroundColor: Cesium.Color.fromCssColorString("#451a03").withAlpha(0.82),
+              backgroundPadding: new Cesium.Cartesian2(6, 3),
+              scaleByDistance: new Cesium.NearFarScalar(1.0e6, 1.0, 1.2e7, 0.4),
+              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 15000000),
+            },
+          });
+          treatyLabel._customData = treatyPayload;
+          eezEntitiesRef.current.push(treatyLabel);
+        });
+      }
+
+      // 3. Render International Maritime Boundary Waypoints & Beacons
+      if (INDIA_EEZ_WAYPOINTS && INDIA_EEZ_WAYPOINTS.length) {
+        INDIA_EEZ_WAYPOINTS.forEach((wp) => {
+          const wpPayload = {
+            type: "eez",
+            platform_id: wp.id,
+            name: `${wp.name} (${wp.type})`,
+            data: {
+              name: wp.name,
+              maritime_limit: wp.subtitle,
+              area_str: wp.type,
+              border_states: "International Maritime Treaty Sector",
+              monitoring_authority: "UNCLOS & Ministry of External Affairs (MEA)",
+              key_resources: "International Navigation Chokepoint & Sovereign Delimitation Accord",
+            },
+            lat: wp.lat,
+            lon: wp.lon,
+          };
+
+          const beacon = viewer.entities.add({
+            position: Cesium.Cartesian3.fromDegrees(wp.lon, wp.lat, 3500),
+            point: {
+              pixelSize: 6,
+              color: Cesium.Color.fromCssColorString("#38bdf8"),
+              outlineColor: Cesium.Color.WHITE,
+              outlineWidth: 1.5,
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              scaleByDistance: new Cesium.NearFarScalar(1.0e6, 1.2, 1.5e7, 0.4),
+            },
+            label: {
+              text: `⚓ ${wp.name}`,
+              font: "600 10px -apple-system, BlinkMacSystemFont, sans-serif",
+              fillColor: Cesium.Color.fromCssColorString("#e0f2fe"),
+              outlineColor: Cesium.Color.fromCssColorString("#0c4a6e"),
+              outlineWidth: 2,
+              style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+              showBackground: true,
+              backgroundColor: Cesium.Color.fromCssColorString("#082f49").withAlpha(0.85),
+              backgroundPadding: new Cesium.Cartesian2(5, 2.5),
+              pixelOffset: new Cesium.Cartesian2(0, -18),
+              eyeOffset: new Cesium.Cartesian3(0, 0, -1000),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              scaleByDistance: new Cesium.NearFarScalar(1.0e6, 1.0, 1.2e7, 0.35),
+              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 12000000),
+            },
+          });
+          beacon._customData = wpPayload;
+          eezEntitiesRef.current.push(beacon);
+        });
+      }
+    } catch (e) {
+      console.warn("Failed to render India EEZ layer:", e);
+    }
+
+    return () => {
+      eezEntitiesRef.current.forEach((e) => {
+        try {
+          if (viewer && !viewer.isDestroyed()) viewer.entities.remove(e);
+        } catch (err) {}
+      });
+      eezEntitiesRef.current = [];
+    };
+  }, [showIndiaEEZ, cesiumReady]);
+
+  // 6d. Volcanic Hotspots & Submarine Calderas with Dynamic Animated Pulsating Spots
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !window.Cesium || !cesiumReady) return;
+    const Cesium = window.Cesium;
+
+    // Clean up previous volcano entities
+    volcanoEntitiesRef.current.forEach((e) => {
+      try {
+        if (!viewer.isDestroyed()) viewer.entities.remove(e);
+      } catch (err) {}
+    });
+    volcanoEntitiesRef.current = [];
+
+    if (!showVolcanoes) return;
+
+    try {
+      const startTime = Date.now();
+
+      VOLCANIC_HOTSPOTS.forEach((volcano) => {
+        const phaseOffset = (Math.abs(volcano.lat * 5.7) + Math.abs(volcano.lon * 3.3)) % 1.0;
+        const speed = volcano.pulseRate || 1.2;
+        const maxR = volcano.maxRadiusMeters || 350000; // Expanded to 350km for regional ocean floor propagation
+
+        const volcanoPayload = {
+          type: "volcano",
+          platform_id: volcano.id,
+          name: volcano.name,
+          data: volcano,
+          lat: volcano.lat,
+          lon: volcano.lon,
+        };
+
+        // 1. Primary Animated Screen-Space Pulsing Halo Point (Visible from orbit/basin scale AND close up!)
+        const halo1 = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(volcano.lon, volcano.lat, 4000),
+          point: {
+            pixelSize: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.5 + phaseOffset) % 1.0;
+              return 14 + progress * 50; // Dynamic 14px -> 64px screen-space aura
+            }, false),
+            color: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.5 + phaseOffset) % 1.0;
+              const alpha = Math.max(0, 0.82 * (1.0 - progress));
+              return Cesium.Color.fromCssColorString(volcano.glowColor || volcano.color).withAlpha(alpha);
+            }, false),
+            outlineColor: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.5 + phaseOffset) % 1.0;
+              const alpha = Math.max(0, 0.9 * (1.0 - progress));
+              return Cesium.Color.WHITE.withAlpha(alpha);
+            }, false),
+            outlineWidth: 2,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          },
+        });
+        halo1._customData = volcanoPayload;
+        volcanoEntitiesRef.current.push(halo1);
+
+        // 2. Secondary Screen-Space Echo Halo (Phase shifted by 0.5 for continuous fluid pulses)
+        const halo2 = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(volcano.lon, volcano.lat, 4000),
+          point: {
+            pixelSize: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.5 + phaseOffset + 0.5) % 1.0;
+              return 14 + progress * 50;
+            }, false),
+            color: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.5 + phaseOffset + 0.5) % 1.0;
+              const alpha = Math.max(0, 0.7 * (1.0 - progress));
+              return Cesium.Color.fromCssColorString(volcano.color).withAlpha(alpha);
+            }, false),
+            outlineColor: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.5 + phaseOffset + 0.5) % 1.0;
+              const alpha = Math.max(0, 0.75 * (1.0 - progress));
+              return Cesium.Color.fromCssColorString("#fef08a").withAlpha(alpha);
+            }, false),
+            outlineWidth: 1.5,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+          },
+        });
+        halo2._customData = volcanoPayload;
+        volcanoEntitiesRef.current.push(halo2);
+
+        // 3. Geographic Shockwave Ellipse on Ocean Surface (Visible when zoomed into regional basin)
+        const ring1 = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(volcano.lon, volcano.lat, 1500),
+          ellipse: {
+            semiMajorAxis: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.35 + phaseOffset) % 1.0;
+              return 15000 + progress * (maxR - 15000);
+            }, false),
+            semiMinorAxis: new Cesium.CallbackProperty(() => {
+              const elapsed = (Date.now() - startTime) / 1000;
+              const progress = (elapsed * speed * 0.35 + phaseOffset) % 1.0;
+              return 15000 + progress * (maxR - 15000);
+            }, false),
+            material: new Cesium.ColorMaterialProperty(
+              new Cesium.CallbackProperty(() => {
+                const elapsed = (Date.now() - startTime) / 1000;
+                const progress = (elapsed * speed * 0.35 + phaseOffset) % 1.0;
+                const alpha = Math.max(0, 0.65 * (1.0 - progress));
+                return Cesium.Color.fromCssColorString(volcano.color).withAlpha(alpha);
+              }, false)
+            ),
+            height: 1500,
+          },
+        });
+        ring1._customData = volcanoPayload;
+        volcanoEntitiesRef.current.push(ring1);
+
+        // 4. Central Glowing Volcanic Core & High-Impact Label (Never clips through water)
+        const core = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(volcano.lon, volcano.lat, 4000),
+          point: {
+            pixelSize: 15,
+            color: Cesium.Color.fromCssColorString(volcano.color),
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 3,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.25, 2.5e7, 0.75),
+          },
+          label: {
+            text: `🌋 ${volcano.name}\n${volcano.type.includes("Hydrothermal") ? "⚡ Hydrothermal Vent" : "🔥 Active Hotspot"}`,
+            font: "bold 11px 'Outfit', 'Segoe UI', sans-serif",
+            fillColor: Cesium.Color.fromCssColorString("#fef08a"),
+            outlineColor: Cesium.Color.fromCssColorString("#7f1d1d"),
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromCssColorString("#450a0a").withAlpha(0.88),
+            backgroundPadding: new Cesium.Cartesian2(8, 4),
+            pixelOffset: new Cesium.Cartesian2(0, -32),
+            eyeOffset: new Cesium.Cartesian3(0, 0, -2000),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 2.0e7, 0.55),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 26000000),
+          },
+        });
+        core._customData = volcanoPayload;
+        volcanoEntitiesRef.current.push(core);
+
+        // 5. Vertical Geothermal Plume Polyline Column
+        const plume = viewer.entities.add({
+          polyline: {
+            positions: [
+              Cesium.Cartesian3.fromDegrees(volcano.lon, volcano.lat, -Math.abs(volcano.seafloor_depth_m || 2000)),
+              Cesium.Cartesian3.fromDegrees(volcano.lon, volcano.lat, Math.max(2500, (volcano.elevation_m || 500) + 1500)),
+            ],
+            width: 3.5,
+            material: new Cesium.PolylineGlowMaterialProperty({
+              glowPower: 0.35,
+              taperPower: 0.6,
+              color: Cesium.Color.fromCssColorString(volcano.color),
+            }),
+          },
+        });
+        plume._customData = volcanoPayload;
+        volcanoEntitiesRef.current.push(plume);
+      });
+    } catch (e) {
+      console.warn("Failed to render volcanic hotspots:", e);
+    }
+
+    return () => {
+      volcanoEntitiesRef.current.forEach((e) => {
+        try {
+          if (viewer && !viewer.isDestroyed()) viewer.entities.remove(e);
+        } catch (err) {}
+      });
+      volcanoEntitiesRef.current = [];
+    };
+  }, [showVolcanoes, cesiumReady]);
+
+  // 6e. Tectonic Fault Lines & Oceanic Seismic Activity Under the Ocean
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !window.Cesium || !cesiumReady) return;
+    const Cesium = window.Cesium;
+
+    // Clean up previous lines & earthquakes
+    faultLineEntitiesRef.current.forEach((e) => {
+      try {
+        if (!viewer.isDestroyed()) viewer.entities.remove(e);
+      } catch (err) {}
+    });
+    faultLineEntitiesRef.current = [];
+
+    seismicEntitiesRef.current.forEach((e) => {
+      try {
+        if (!viewer.isDestroyed()) viewer.entities.remove(e);
+      } catch (err) {}
+    });
+    seismicEntitiesRef.current = [];
+
+    if (!showSeismic) return;
+
+    try {
+      // 1. Render Tectonic Plate Highlights (Soft glowing amber highlight for Indian & Arabian plates)
+      if (TECTONIC_PLATE_HIGHLIGHTS && TECTONIC_PLATE_HIGHLIGHTS.length) {
+        TECTONIC_PLATE_HIGHLIGHTS.forEach((hl) => {
+          const flatCoords = hl.coordinates.flat();
+          // Translucent regional polygon fill
+          const poly = viewer.entities.add({
+            polygon: {
+              hierarchy: Cesium.Cartesian3.fromDegreesArray(flatCoords),
+              material: Cesium.Color.fromCssColorString(hl.fillColor).withAlpha(hl.fillAlpha || 0.12),
+              classificationType: Cesium.ClassificationType.BOTH,
+            },
+          });
+          faultLineEntitiesRef.current.push(poly);
+
+          // Glowing plate boundary accent line
+          const outline = viewer.entities.add({
+            polyline: {
+              positions: Cesium.Cartesian3.fromDegreesArray(flatCoords),
+              width: 4.5,
+              material: new Cesium.PolylineGlowMaterialProperty({
+                glowPower: 0.42,
+                color: Cesium.Color.fromCssColorString(hl.color),
+              }),
+            },
+          });
+          faultLineEntitiesRef.current.push(outline);
+        });
+      }
+
+      // 2. Render Global Tectonic Plate Boundaries (Continuous planetary circuits)
+      OCEANIC_FAULT_LINES.forEach((ridge) => {
+        const flatCoords = ridge.coordinates.flat();
+        const ridgePayload = {
+          type: "fault_line",
+          platform_id: ridge.id,
+          name: ridge.name,
+          data: ridge,
+          lat: ridge.coordinates[Math.floor(ridge.coordinates.length / 2)][1],
+          lon: ridge.coordinates[Math.floor(ridge.coordinates.length / 2)][0],
+        };
+
+        const line = viewer.entities.add({
+          polyline: {
+            positions: Cesium.Cartesian3.fromDegreesArray(flatCoords),
+            width: ridge.width || 3.8,
+            material: new Cesium.PolylineGlowMaterialProperty({
+              glowPower: ridge.glowPower || 0.38,
+              color: Cesium.Color.fromCssColorString(ridge.color || "#0ea5e9"),
+            }),
+          },
+        });
+        line._customData = ridgePayload;
+        faultLineEntitiesRef.current.push(line);
+
+        // Submarine ridge / trench segment label visible on closer zoom
+        const midIdx = Math.floor(ridge.coordinates.length / 2);
+        const midCoord = ridge.coordinates[midIdx];
+        const ridgeLabel = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(midCoord[0], midCoord[1], 4000),
+          label: {
+            text: `⚡ ${ridge.shortName}`,
+            font: "bold 10px 'Segoe UI', monospace",
+            fillColor: Cesium.Color.fromCssColorString("#e0f2fe"),
+            outlineColor: Cesium.Color.fromCssColorString("#032b43"),
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromCssColorString("#020617").withAlpha(0.75),
+            backgroundPadding: new Cesium.Cartesian2(6, 2.5),
+            eyeOffset: new Cesium.Cartesian3(0, 0, -1000),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 1.8e7, 0.4),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 9500000),
+          },
+        });
+        ridgeLabel._customData = ridgePayload;
+        faultLineEntitiesRef.current.push(ridgeLabel);
+      });
+
+      // 3. Render Major Tectonic Plate Name Labels (Matching infographic world view)
+      if (TECTONIC_PLATE_LABELS && TECTONIC_PLATE_LABELS.length) {
+        TECTONIC_PLATE_LABELS.forEach((plate) => {
+          const isHighlight = plate.highlight;
+          const pLabel = viewer.entities.add({
+            position: Cesium.Cartesian3.fromDegrees(plate.lon, plate.lat, 8000),
+            label: {
+              text: plate.name,
+              font: isHighlight
+                ? "bold 14px 'Outfit', 'Segoe UI', sans-serif"
+                : "italic 600 12px 'Outfit', 'Segoe UI', sans-serif",
+              fillColor: isHighlight
+                ? Cesium.Color.fromCssColorString("#fed7aa")
+                : Cesium.Color.fromCssColorString("#bae6fd"),
+              outlineColor: isHighlight
+                ? Cesium.Color.fromCssColorString("#7c2d12")
+                : Cesium.Color.fromCssColorString("#082f49"),
+              outlineWidth: 3.5,
+              style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+              showBackground: true,
+              backgroundColor: isHighlight
+                ? Cesium.Color.fromCssColorString("#451a03").withAlpha(0.68)
+                : Cesium.Color.fromCssColorString("#020617").withAlpha(0.55),
+              backgroundPadding: new Cesium.Cartesian2(8, 4),
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+              eyeOffset: new Cesium.Cartesian3(0, 0, -2500),
+              scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.2, 3.0e7, 0.75),
+              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 42000000),
+            },
+          });
+          pLabel._customData = {
+            type: "plate",
+            name: plate.name,
+            platform_id: plate.id,
+            lat: plate.lat,
+            lon: plate.lon,
+          };
+          faultLineEntitiesRef.current.push(pLabel);
+        });
+      }
+
+      // 2. Render Oceanic Seismic Events (Earthquake Epicenters & Submarine Shockwaves)
+      const seismicStartTime = Date.now();
+
+      OCEANIC_SEISMIC_EVENTS.forEach((eq) => {
+        const magColor =
+          eq.magnitude >= 7.0
+            ? "#ef4444"
+            : eq.magnitude >= 6.0
+            ? "#f97316"
+            : eq.magnitude >= 5.0
+            ? "#eab308"
+            : "#84cc16";
+        const magSize = Math.max(9, Math.round(eq.magnitude * 2.2));
+
+        const eqPayload = {
+          type: "seismic",
+          platform_id: eq.id,
+          name: eq.name,
+          data: eq,
+          lat: eq.lat,
+          lon: eq.lon,
+        };
+
+        // Epicenter Point Marker (Never clips through water)
+        const epicenter = viewer.entities.add({
+          position: Cesium.Cartesian3.fromDegrees(eq.lon, eq.lat, 3500),
+          point: {
+            pixelSize: magSize,
+            color: Cesium.Color.fromCssColorString(magColor),
+            outlineColor: Cesium.Color.WHITE,
+            outlineWidth: 2.5,
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.3, 2.5e7, 0.7),
+          },
+          label: {
+            text: `M ${eq.magnitude.toFixed(1)} • ${eq.depth_km}km`,
+            font: "bold 10px monospace",
+            fillColor: Cesium.Color.WHITE,
+            outlineColor: Cesium.Color.BLACK,
+            outlineWidth: 3,
+            style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+            showBackground: true,
+            backgroundColor: Cesium.Color.fromCssColorString(magColor).withAlpha(0.88),
+            backgroundPadding: new Cesium.Cartesian2(5, 2.5),
+            pixelOffset: new Cesium.Cartesian2(0, -22),
+            eyeOffset: new Cesium.Cartesian3(0, 0, -1500),
+            disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 2.0e7, 0.45),
+            distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 25000000),
+          },
+        });
+        epicenter._customData = eqPayload;
+        seismicEntitiesRef.current.push(epicenter);
+
+        // Animated Screen-Space Pulsing Ring for major earthquakes (M >= 5.5) - visible from orbit/far away
+        if (eq.magnitude >= 5.5) {
+          const eqHalo = viewer.entities.add({
+            position: Cesium.Cartesian3.fromDegrees(eq.lon, eq.lat, 3500),
+            point: {
+              pixelSize: new Cesium.CallbackProperty(() => {
+                const t = (Date.now() - seismicStartTime) / 1000;
+                const progress = (t * 0.45 + eq.magnitude * 0.25) % 1.0;
+                return magSize + progress * 42; // Dynamic pulsing ring in screen space
+              }, false),
+              color: new Cesium.CallbackProperty(() => {
+                const t = (Date.now() - seismicStartTime) / 1000;
+                const progress = (t * 0.45 + eq.magnitude * 0.25) % 1.0;
+                const alpha = Math.max(0, 0.8 * (1.0 - progress));
+                return Cesium.Color.fromCssColorString(magColor).withAlpha(alpha);
+              }, false),
+              outlineColor: new Cesium.CallbackProperty(() => {
+                const t = (Date.now() - seismicStartTime) / 1000;
+                const progress = (t * 0.45 + eq.magnitude * 0.25) % 1.0;
+                const alpha = Math.max(0, 0.85 * (1.0 - progress));
+                return Cesium.Color.WHITE.withAlpha(alpha);
+              }, false),
+              outlineWidth: 1.5,
+              disableDepthTestDistance: Number.POSITIVE_INFINITY,
+            },
+          });
+          eqHalo._customData = eqPayload;
+          seismicEntitiesRef.current.push(eqHalo);
+
+          // Regional Ground Shockwave Ellipse
+          const shockwave = viewer.entities.add({
+            position: Cesium.Cartesian3.fromDegrees(eq.lon, eq.lat, 1000),
+            ellipse: {
+              semiMajorAxis: new Cesium.CallbackProperty(() => {
+                const t = (Date.now() - seismicStartTime) / 1000;
+                const progress = (t * 0.35 + eq.magnitude * 0.3) % 1.0;
+                return 15000 + progress * (eq.magnitude * 35000);
+              }, false),
+              semiMinorAxis: new Cesium.CallbackProperty(() => {
+                const t = (Date.now() - seismicStartTime) / 1000;
+                const progress = (t * 0.35 + eq.magnitude * 0.3) % 1.0;
+                return 15000 + progress * (eq.magnitude * 35000);
+              }, false),
+              material: new Cesium.ColorMaterialProperty(
+                new Cesium.CallbackProperty(() => {
+                  const t = (Date.now() - seismicStartTime) / 1000;
+                  const progress = (t * 0.35 + eq.magnitude * 0.3) % 1.0;
+                  const alpha = Math.max(0, 0.65 * (1.0 - progress));
+                  return Cesium.Color.fromCssColorString(magColor).withAlpha(alpha);
+                }, false)
+              ),
+              height: 1200,
+            },
+          });
+          shockwave._customData = eqPayload;
+          seismicEntitiesRef.current.push(shockwave);
+        }
+
+        // Subsurface Focal Depth Line into Ocean Lithosphere
+        const depthLine = viewer.entities.add({
+          polyline: {
+            positions: [
+              Cesium.Cartesian3.fromDegrees(eq.lon, eq.lat, 1000),
+              Cesium.Cartesian3.fromDegrees(eq.lon, eq.lat, -eq.depth_km * 1000),
+            ],
+            width: 2,
+            material: new Cesium.PolylineDashMaterialProperty({
+              color: Cesium.Color.fromCssColorString(magColor).withAlpha(0.85),
+              dashLength: 12,
+            }),
+          },
+        });
+        depthLine._customData = eqPayload;
+        seismicEntitiesRef.current.push(depthLine);
+      });
+    } catch (e) {
+      console.warn("Failed to render seismic layer:", e);
+    }
+
+    return () => {
+      faultLineEntitiesRef.current.forEach((e) => {
+        try {
+          if (viewer && !viewer.isDestroyed()) viewer.entities.remove(e);
+        } catch (err) {}
+      });
+      faultLineEntitiesRef.current = [];
+
+      seismicEntitiesRef.current.forEach((e) => {
+        try {
+          if (viewer && !viewer.isDestroyed()) viewer.entities.remove(e);
+        } catch (err) {}
+      });
+      seismicEntitiesRef.current = [];
+    };
+  }, [showSeismic, cesiumReady]);
+
   // 7. Cesium Script Loader & High-Resolution Scientific Globe Initialization
   useEffect(() => {
     let isMounted = true;
@@ -778,15 +1470,16 @@ export default function GlobeViewer({
 
           if (isClick) {
             let picked = viewer.scene.pick(screenPosition);
-            if (!picked || !picked.id || !picked.id.type) {
+            if (!picked || (!picked.id?.type && !picked.id?._customData)) {
               const pickedList = viewer.scene.drillPick(screenPosition, 8, 12, 12);
               if (pickedList && pickedList.length > 0) {
-                const found = pickedList.find((p) => p?.id && p.id.type);
+                const found = pickedList.find((p) => p?.id && (p.id.type || p.id._customData));
                 if (found) picked = found;
               }
             }
-            if (picked && picked.id && picked.id.type) {
-              onPlatformSelectRef.current?.(picked.id);
+            const platformPayload = picked?.id?._customData || (picked?.id?.type ? picked.id : null);
+            if (platformPayload) {
+              onPlatformSelectRef.current?.(platformPayload);
               return;
             }
           }

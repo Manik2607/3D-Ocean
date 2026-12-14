@@ -19,6 +19,10 @@ if hasattr(sys.stdout, "reconfigure"):
 
 DATASET_ID = "cmems_mod_glo_phy_my_0.083deg_P1D-m"
 
+# CMEMS Credentials (team defaults; overridable via environment variables)
+CMEMS_USERNAME = os.getenv("COPERNICUSMARINE_SERVICE_USERNAME", "ys1234")
+CMEMS_PASSWORD = os.getenv("COPERNICUSMARINE_SERVICE_PASSWORD", "Yuvisih@ocean123")
+
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.join(SCRIPT_DIR, "data", "model")
 
@@ -136,6 +140,9 @@ def download_month(year, month, index):
         result = copernicusmarine.subset(
 
             dataset_id=DATASET_ID,
+
+            username=CMEMS_USERNAME,
+            password=CMEMS_PASSWORD,
 
             variables=VARIABLES,
 
